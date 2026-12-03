@@ -183,7 +183,7 @@ func (a *App) routes() http.Handler {
 		return a.wl.View(), nil
 	})
 	api("GET", "/api/self", func(*http.Request) (any, error) { return map[string]string{"version": appVersion}, nil })
-	api("GET", "/api/app/update", func(*http.Request) (any, error) { return a.updateView(), nil })
+	api("GET", "/api/app/update", func(*http.Request) (any, error) { return a.self.view(), nil })
 	a.updateRecoveryRoutes(api)
 	api("POST", "/api/app/update/check", func(*http.Request) (any, error) {
 		if err := a.self.check(a, false); err != nil {

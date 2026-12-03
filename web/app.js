@@ -404,7 +404,7 @@ function guard(fn, name) {
 window.addEventListener('error', e => uiLog(`${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno})`));
 window.addEventListener('unhandledrejection', e => uiLog('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 
-async function api(path, body) {
+async function api(path, body, timeout = 5 * 60 * 1000) {
   const opt = { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Naivka-Token': TOKEN } };
   if (body !== undefined) {
     opt.headers['Content-Type'] = 'application/json';
@@ -412,14 +412,14 @@ async function api(path, body) {
   }
   // Ответ, который так и не пришёл, не должен навсегда оставить кнопку в «Подключение…»:
   // самые долгие действия (подключение с проверкой конфига) укладываются в пару минут.
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5 * 60 * 1000);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout);
   opt.signal = ctl.signal;
   let res;
   try {
     res = await fetch(path, opt);
   } catch (e) {
     clearTimeout(timer);
-    if (ctl.signal.aborted) { uiLog(`нет ответа за 5 минут: ${path}`); throw new Error('Naivka слишком долго не отвечает. Подробности — в журнале'); }
+    if (ctl.signal.aborted) { uiLog(`нет ответа за ${timeout} мс: ${path}`); throw new Error('Naivka слишком долго не отвечает. Подробности — в журнале'); }
     setOffline(true);
     throw new Error('Naivka не отвечает');
   }
@@ -447,23 +447,37 @@ function setOffline(on) {
 // ---------- сохранение настроек ----------
 let saveTimer = null;
 let savePending = false;
+let saveFlight = null;
+let editRevision = 0;
 function save(delay = 350) {
+  editRevision++;
   savePending = true;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveNow, delay);
 }
-async function saveNow() {
+function saveNow() {
   clearTimeout(saveTimer);
-  if (!savePending) return true;
-  savePending = false;
+  if (saveFlight) return saveFlight;
+  if (!savePending) return Promise.resolve(true);
+  saveFlight = flushSettings();
+  return saveFlight;
+}
+async function flushSettings() {
   try {
-    const saved=await api('/api/settings', S);
-    SubscriptionsUI.adopt(saved);
+    while (savePending) {
+      const revision = editRevision;
+      const saved = await api('/api/settings', S);
+      if (revision !== editRevision) continue;
+      SubscriptionsUI.adopt(saved);
+      savePending = false;
+    }
     refreshState();
     return true;
   } catch (e) {
     toast(e.message, true);
     return false;
+  } finally {
+    saveFlight = null;
   }
 }
 
@@ -773,7 +787,7 @@ async function toggleConnect() {
   if (S && S.mascot === true) Pet.press();
   // «Только zapret» без прав администратора: zapret включается после перезапуска с правами.
   if (zapretOnly() && !(ST && ST.zapretOn) && needElevation()) {
-    S.zapret.enabled = true; save(0); await saveNow();
+    S.zapret.enabled = true; save(0); if (!await saveNow()) return;
     await elevateFor('zapret');
     return;
   }
@@ -781,7 +795,7 @@ async function toggleConnect() {
   try {
     updateStatus();
     if (ST && (ST.running || ST.blocked || ST.reviving || (zapretOnly() && ST.zapretOn))) await api('/api/disconnect', {});
-    else { await saveNow(); await api('/api/connect', {}); PXAt = 0; }
+    else { if (!await saveNow()) return; await api('/api/connect', {}); PXAt = 0; }
   } catch (e) {
     toast(e.message.split('\n')[0], true);
   } finally {
@@ -794,7 +808,7 @@ async function toggleConnect() {
 async function reconnect() {
   busy = true;
   updateStatus();
-  try { await saveNow(); await api('/api/reconnect', {}); toast('Переподключено'); }
+  try { if (!await saveNow()) return; await api('/api/reconnect', {}); toast('Переподключено'); }
   catch (e) { toast(e.message.split('\n')[0], true); }
   finally { busy = false; await refreshState(); }
 }
@@ -813,8 +827,9 @@ async function elevateFor(what) {
 }
 
 async function elevate() {
+  if (!await saveNow()) return;
   elevating = true;
-  try { await saveNow(); await api('/api/elevate', {}); }
+  try { await api('/api/elevate', {}); }
   catch (e) { elevating = false; toast(e.message, true); }
 }
 
@@ -4207,7 +4222,7 @@ function viewSettings() {
         action('Итоговый конфиг', 'Просмотр и копирование.', showSettingsConfig))),
     section('Приложение',
       page('Язык · Language', segmented([['ru', 'Русский'], ['en', 'English']], () => S.lang === 'en' ? 'en' : 'ru', async v => {
-        S.lang = v; save(); await saveNow();
+        S.lang = v; save(); if (!await saveNow()) return;
         try { localStorage.setItem('naivka-lang', v); } catch (_) { /* загрузим из настроек */ }
         location.reload();
       }, 'Язык')),
@@ -4221,7 +4236,7 @@ function viewSettings() {
       page('Помощь', action('Как пользоваться', 'Подсказки по работе с Naivka.', openGuide),
         action('Написать автору в Telegram', 'Вопросы, ошибки и идеи — @mixazvv.', openFeedback),
         h('button', { class: 'btn danger', onclick: async () => {
-          try { await saveNow(); await api('/api/quit', {}); } catch (_) { /* уже закрывается */ }
+          try { if (!await saveNow()) return; await api('/api/quit', {}); } catch (_) { /* уже закрывается */ }
           setTimeout(() => window.close(), 300);
         } }, 'Выйти из Naivka'))),
   ];
@@ -4472,8 +4487,24 @@ async function boot() {
   $('#feedbackBtn').addEventListener('click', openFeedback);
   $('#achvBtn').addEventListener('click', () => openDiag('achv'));
   $('#helpBtn').addEventListener('click', openGuide);
-  try { S = await api('/api/settings'); }
-  catch (e) { setOffline(true); setOffline(true); setOffline(true); return; }
+  const retry = $('#bootRetry');
+  for (;;) {
+    for (const delay of [0, 250, 750]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      try {
+        const settings = await api('/api/settings', undefined, 3000);
+        if (!Array.isArray(settings.servers)) throw new Error('Некорректный ответ настроек');
+        S = settings;
+        break;
+      } catch (_) { /* Retry only the initial read, never a settings write. */ }
+    }
+    if (S) break;
+    $('#offline').hidden = false;
+    retry.hidden = false;
+    await new Promise(resolve => retry.addEventListener('click', resolve, {once:true}));
+    retry.hidden = true;
+  }
+  setOffline(false);
   // Язык хранится в настройках; страница узнаёт его до загрузки из localStorage, чтобы не мигать русским.
   if ((S.lang === 'en' ? 'en' : 'ru') !== LANG) {
     try { localStorage.setItem('naivka-lang', S.lang === 'en' ? 'en' : 'ru'); location.reload(); return; } catch (_) { /* остаётся как есть */ }
@@ -4484,9 +4515,10 @@ async function boot() {
   const resync = async () => {
     if (savePending || document.hidden) return;
     try {
+      const revision = editRevision;
       const fresh = await api('/api/settings');
       // Ничего не изменилось — оставляем прежний объект: на него ссылаются кнопки открытого раздела.
-      if (savePending || JSON.stringify(fresh) === JSON.stringify(S)) return;
+      if (savePending || revision !== editRevision || JSON.stringify(fresh) === JSON.stringify(S)) return;
       S = fresh;
       applyTheme(); applySections(); updateStatus();
       // Раздел пересобираем с новыми настройками (экран настроек и прокрутка других разделов сохраняются),
@@ -5192,7 +5224,7 @@ async function versionDialog(){
   const more=h('button',{class:'btn',onclick:()=>load()},'Ещё версии');
   const install=h('button',{class:'btn primary',disabled:true,onclick:async()=>{
     if(!list.value)return;install.disabled=true;more.disabled=true;list.disabled=true;
-    try{await saveNow();await api('/api/app/versions/install',{tag:list.value});status.textContent='Скачиваю и проверяю подпись. Программа перезапустится; при ошибке исходная версия останется доступна.';progressTimer=setTimeout(progress,1500);}
+    try{if(!await saveNow())throw new Error('Сначала сохраните настройки и повторите установку.');await api('/api/app/versions/install',{tag:list.value});status.textContent='Скачиваю и проверяю подпись. Программа перезапустится; при ошибке исходная версия останется доступна.';progressTimer=setTimeout(progress,1500);}
     catch(e){status.textContent=e.message;install.disabled=false;more.disabled=false;list.disabled=false;}
   }},'Установить выбранную версию');
   const d=openDialog(h('h2',null,'Выбор версии Naivka'),
@@ -5233,7 +5265,7 @@ function appUpdateNotice() {
 
 async function installAppUpdate() {
   try {
-    await saveNow();
+    if (!await saveNow()) return;
     APPUP = await api('/api/app/update/install', {});
     toast('Скачиваю обновление — Naivka перезапустится сама');
   } catch (e) { toast(e.message, true); }

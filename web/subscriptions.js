@@ -12,7 +12,7 @@ const SubscriptionsUI=(()=>{
  }
  async function sync(){
   if(syncing||savePending||document.hidden||document.querySelector('dialog[open]'))return;
-  syncing=true;try{const settings=await api('/api/settings');if(!savePending&&!document.querySelector('dialog[open]')){adopt(settings);if(view==='servers')renderServers();}}catch(_){}finally{syncing=false;}
+  const revision=editRevision;syncing=true;try{const settings=await api('/api/settings');if(!savePending&&revision===editRevision&&!document.querySelector('dialog[open]')){adopt(settings);if(view==='servers')renderServers();}}catch(_){}finally{syncing=false;}
  }
  async function action(id,kind,extra={},onError=null){
   if(busy.has(id))return;busy.add(id);render();

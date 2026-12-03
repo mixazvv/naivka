@@ -452,25 +452,48 @@ func newID() string {
 func settingsPath(dir string) string { return filepath.Join(dir, "settings.json") }
 
 func LoadSettings(dir string) (*Settings, error) {
+	s, _, err := loadStartupSettings(dir)
+	return s, err
+}
+
+func loadStartupSettings(dir string) (*Settings, bool, error) {
 	s := DefaultSettings()
 	b, err := os.ReadFile(settingsPath(dir))
 	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
+		s.normalize()
+		return s, true, nil
 	}
 	if err != nil {
-		return s, err
+		return s, false, err
 	}
 	if err := json.Unmarshal(b, s); err != nil {
 		// Не затираем испорченный файл молча — сохраняем копию.
 		_ = os.WriteFile(settingsPath(dir)+".broken", b, 0o600)
-		return DefaultSettings(), fmt.Errorf("settings.json повреждён, загружены настройки по умолчанию (копия сохранена в settings.json.broken): %w", err)
+		return DefaultSettings(), false, fmt.Errorf("settings.json повреждён, загружены настройки по умолчанию (копия сохранена в settings.json.broken): %w", err)
+	}
+	needsSave := false
+	s.visitSecrets(func(field *string) {
+		if *field != "" && !strings.HasPrefix(*field, secretPrefix) {
+			needsSave = true
+		}
+	})
+	for _, sv := range s.Servers {
+		if sv.ID == "" {
+			needsSave = true
+		}
+	}
+	for _, rule := range s.RuleLists {
+		if rule.ID == "" {
+			needsSave = true
+		}
 	}
 	problems := openSettings(s)
+	password, telegram := s.Share.Password, s.Telegram.Secret
 	s.normalize()
 	if len(problems) > 0 {
-		return s, fmt.Errorf("%s", strings.Join(problems, "; "))
+		return s, false, fmt.Errorf("%s", strings.Join(problems, "; "))
 	}
-	return s, nil
+	return s, needsSave || password != s.Share.Password || telegram != s.Telegram.Secret, nil
 }
 
 // saveMu: сохранения идут из разных мест (окно, трей, подбор zapret) — по одному, иначе

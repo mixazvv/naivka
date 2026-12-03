@@ -140,10 +140,12 @@ func main() {
 	// Пароли шифруются всегда, и в портативном режиме тоже: на другом компьютере их придётся
 	// ввести заново (или перенести настройки резервной копией), зато папку с ними не прочитать.
 	encryptSecrets = runtime.GOOS == "windows"
-	s, serr := LoadSettings(dir)
+	s, needsSave, serr := loadStartupSettings(dir)
 	// Пароли, сохранённые прежними версиями открытым текстом, сразу шифруем.
-	if serr == nil && encryptSecrets && !candidate {
-		_ = SaveSettings(dir, s)
+	if serr == nil && needsSave && encryptSecrets && !candidate {
+		if err := SaveSettings(dir, s); err != nil {
+			log.Println("Не удалось сохранить настройки при запуске:", err)
+		}
 	}
 
 	// TUN и zapret требуют прав администратора — перезапускаемся сразу, до всего остального.
@@ -246,8 +248,10 @@ func main() {
 			os.Exit(1)
 		}
 		go cleanupCommittedUpdate(dir)
-		if serr == nil && encryptSecrets {
-			_ = SaveSettings(dir, s)
+		if serr == nil && needsSave && encryptSecrets {
+			if err := SaveSettings(dir, s); err != nil {
+				log.Println("Не удалось сохранить настройки при запуске:", err)
+			}
 		}
 	}
 	go a.mon.run()
@@ -457,7 +461,15 @@ func showRunningInstance(inst instanceInfo) bool {
 	if inst.Port == 0 || !pingInstance(inst) {
 		return false
 	}
-	_ = postInstance(inst, "/api/show")
+	for attempt := 0; attempt < 2; attempt++ {
+		if postInstance(inst, "/api/show") == nil {
+			return true
+		}
+		if attempt == 0 {
+			time.Sleep(250 * time.Millisecond)
+		}
+	}
+	messageBox(appName, "Naivka уже запущена. Откройте её через значок в области уведомлений рядом с часами.")
 	return true
 }
 

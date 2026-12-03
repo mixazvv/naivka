@@ -17,12 +17,12 @@ const server=http.createServer(async(req,res)=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  try{
   const page=await browser.newPage();page.setDefaultTimeout(10000);const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(`http://127.0.0.1:${server.address().port}`);
-  await page.evaluate(()=>{SELF={version:'2.27.0'};APPUP={};window.saved=0;saveNow=async()=>{saved++};main.replaceChildren(selfBox());});
+  await page.evaluate(()=>{SELF={version:'2.27.0'};APPUP={};window.saved=0;saveNow=async()=>++saved>1;main.replaceChildren(selfBox());});
   await page.getByRole('button',{name:'Выбрать версию / откат',exact:true}).click();const select=page.getByLabel('Версия Naivka');await select.waitFor();
   await page.getByRole('option',{name:'v2.26.0',exact:true}).waitFor({state:'attached'});assert.equal(installed.length,0);
   assert(await page.getByRole('option',{name:'v2.27.0 · установлена',exact:true}).isDisabled());assert(await page.getByRole('option',{name:/v2.0.0 · нет/}).isDisabled());
   await page.getByRole('button',{name:'Ещё версии',exact:true}).click();await page.getByRole('option',{name:'v2.8.0',exact:true}).waitFor({state:'attached'});await select.selectOption('v2.8.0');
-  const install=page.getByRole('button',{name:'Установить выбранную версию',exact:true});await install.click();await page.getByText(/Скачиваю и проверяю подпись/).waitFor();assert.deepEqual(installed,[{tag:'v2.8.0'}]);assert.equal(await page.evaluate(()=>saved),1);assert.deepEqual(pages,['1','2']);
+  const install=page.getByRole('button',{name:'Установить выбранную версию',exact:true});await install.click();await page.getByText('Сначала сохраните настройки и повторите установку.').waitFor();assert.equal(installed.length,0);await install.click();await page.getByText(/Скачиваю и проверяю подпись/).waitFor();assert.deepEqual(installed,[{tag:'v2.8.0'}]);assert.equal(await page.evaluate(()=>saved),2);assert.deepEqual(pages,['1','2']);
   await page.getByText('Архив не прошёл проверку подписи',{exact:true}).waitFor();assert(await install.isEnabled());assert(await select.isEnabled());
   await page.getByRole('button',{name:'Закрыть',exact:true}).click();await page.locator('dialog').waitFor({state:'detached'});assert.equal(await page.locator('dialog').count(),0);assert.deepEqual(errors,[]);
   console.log('Version chooser: stable signed platform options, pagination, explicit target, save-before-install, verification error and close: OK');
