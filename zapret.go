@@ -201,8 +201,8 @@ func (z *Zapret) install() error {
 	if err := extractZip(zipPath, tmp); err != nil {
 		return err
 	}
-	if _, err := os.Stat(filepath.Join(tmp, "bin", "winws.exe")); err != nil {
-		return errors.New("в архиве нет bin\\winws.exe — формат релиза изменился")
+	if err := validateZapretRelease(tmp); err != nil {
+		return err
 	}
 	prev := readVersion(z.dir())
 	wasRunning := z.Running()
@@ -228,7 +228,19 @@ func (z *Zapret) install() error {
 		}
 	}
 	if wasRunning {
-		err := z.Start(z.a.settingsCopy())
+		settings := z.a.settingsCopy()
+		err := z.Start(settings)
+		if err != nil && prev != "" && prev != tag {
+			if restore := os.WriteFile(filepath.Join(z.dir(), "version.txt"), []byte(prev), 0o644); restore != nil {
+				return fmt.Errorf("%v; восстановление версии: %w", err, restore)
+			}
+			z.mu.Lock()
+			z.state.Installed = prev
+			z.mu.Unlock()
+			if restore := z.Start(settings); restore != nil {
+				return fmt.Errorf("%v; запуск прежней версии: %w", err, restore)
+			}
+		}
 		go z.a.applyZapretRoute()
 		return err
 	}
@@ -267,32 +279,57 @@ func (z *Zapret) Strategies() []string {
 	return out
 }
 
-// parseStrategy достаёт из bat-файла аргументы winws.exe и подставляет переменные.
-func parseStrategy(bat, binDir, listsDir, gameTCP, gameUDP string) ([]string, error) {
+func zapretEngine(root string) (string, error) {
+	for _, name := range []string{"winws2.exe", "winws.exe"} {
+		if st, err := os.Stat(filepath.Join(root, "bin", name)); err == nil && st.Mode().IsRegular() {
+			return name, nil
+		}
+	}
+	return "", errors.New("в архиве zapret отсутствует ядро winws2.exe или winws.exe")
+}
+
+func validateZapretRelease(root string) error {
+	engine, err := zapretEngine(root)
+	if err != nil {
+		return err
+	}
+	_, err = parseStrategy(filepath.Join(root, "general.bat"), filepath.Join(root, "bin"), filepath.Join(root, "lists"), "12", "12", engine)
+	return err
+}
+
+func parseStrategy(bat, binDir, listsDir, gameTCP, gameUDP, engine string) ([]string, error) {
 	raw, err := os.ReadFile(bat)
 	if err != nil {
 		return nil, err
 	}
 	lines := strings.Split(strings.ReplaceAll(string(raw), "\r", ""), "\n")
+	marker := `"%bin%` + engine + `"`
 	var cmd string
 	for i := 0; i < len(lines); i++ {
 		l := strings.TrimSpace(lines[i])
-		if !strings.HasPrefix(strings.ToLower(l), "start ") || !strings.Contains(l, `winws.exe"`) {
+		if !strings.HasPrefix(strings.ToLower(l), "start ") || !strings.Contains(strings.ToLower(l), marker) {
 			continue
 		}
 		for strings.HasSuffix(l, "^") && i+1 < len(lines) {
 			i++
-			l = strings.TrimSuffix(l, "^") + " " + strings.TrimSpace(lines[i])
+			next := strings.TrimSpace(lines[i])
+			if next != "" {
+				l = strings.TrimSuffix(l, "^") + " " + next
+			}
 		}
-		cmd = l
+		cmd = l[strings.Index(strings.ToLower(l), marker)+len(marker):]
 		break
 	}
 	if cmd == "" {
-		return nil, fmt.Errorf("в %s не найден запуск winws.exe", filepath.Base(bat))
+		return nil, fmt.Errorf("в %s не найден запуск %s", filepath.Base(bat), engine)
 	}
-	args := cmd[strings.Index(cmd, `winws.exe"`)+len(`winws.exe"`):]
+	args := cmd
 	sep := string(filepath.Separator)
-	args = strings.NewReplacer(
+	// Стандартный режим ws-disorder из service.bat Flowseal 2.0.0.
+	lua := filepath.Join(filepath.Dir(binDir), "lua") + sep
+	args = strings.ReplaceAll(args, "%YoutubeWSOptions%", `--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@"%LUA%wssize-compensate.lua" --lua-init=@"%LUA%wssize-retry.lua"`)
+	args = strings.ReplaceAll(args, "%YoutubeWSProfile%", "--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello --lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero --new")
+	args = strings.NewReplacer("%LUA%", lua,
 		"%BIN%", binDir+sep, "%LISTS%", listsDir+sep,
 		"%GameFilterTCP%", gameTCP, "%GameFilterUDP%", gameUDP, "%GameFilter%", gameTCP,
 	).Replace(args)
@@ -507,11 +544,10 @@ func zapretConflict() string {
 	if strings.Contains(string(out), "RUNNING") {
 		return "Уже работает служба zapret, установленная через service.bat. Удалите её: service.bat → Remove Services."
 	}
-	cmd := exec.CommandContext(ctx, sysExe("tasklist"), "/FI", "IMAGENAME eq winws.exe", "/NH")
-	hideWindow(cmd)
-	out, _ = cmd.CombinedOutput()
-	if strings.Contains(strings.ToLower(string(out)), "winws.exe") {
-		return "Уже запущен другой winws.exe (bat-файл zapret). Закройте его — значок в трее или окно «zapret: …»."
+	for _, p := range listProcesses(func(string) bool { return false }) {
+		if strings.EqualFold(p.Name, "winws.exe") || strings.EqualFold(p.Name, "winws2.exe") {
+			return fmt.Sprintf("Уже запущен другой %s. Закройте его перед запуском zapret.", p.Name)
+		}
 	}
 	return ""
 }
@@ -548,18 +584,22 @@ func (z *Zapret) startStrategy(s *Settings, strategy string) error {
 	}
 	bin := filepath.Join(root, "bin")
 	tcp, udp := gameRanges(s.Zapret.GameFilter)
-	args, err := parseStrategy(filepath.Join(root, strategy+".bat"), bin, filepath.Join(root, "lists"), tcp, udp)
+	engine, err := zapretEngine(root)
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(filepath.Join(bin, "winws.exe"), args...)
+	args, err := parseStrategy(filepath.Join(root, strategy+".bat"), bin, filepath.Join(root, "lists"), tcp, udp, engine)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(filepath.Join(bin, engine), args...)
 	cmd.Dir = bin
 	hideWindow(cmd)
 	pr, pw := io.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
 	if err := cmd.Start(); err != nil {
 		pw.Close()
-		return fmt.Errorf("не удалось запустить winws.exe: %v", err)
+		return fmt.Errorf("не удалось запустить %s: %v", engine, err)
 	}
 	attachToJob(cmd.Process)
 	// В журнал — только сбои; полный вывод держим рядом, чтобы показать, если winws не запустился.
@@ -588,7 +628,7 @@ func (z *Zapret) startStrategy(s *Settings, strategy string) error {
 			z.running, z.cmd = false, nil
 		}
 		if crashed {
-			z.lastErr = "winws.exe завершился"
+			z.lastErr = engine + " завершился"
 			if werr != nil {
 				z.lastErr += ": " + werr.Error()
 			}
@@ -605,7 +645,7 @@ func (z *Zapret) startStrategy(s *Settings, strategy string) error {
 	select {
 	case <-done:
 		time.Sleep(100 * time.Millisecond) // дочитать последние строки
-		return fmt.Errorf("winws.exe сразу завершился («%s»):\n%s", strategy, out.String())
+		return fmt.Errorf("%s сразу завершился («%s»):\n%s", engine, strategy, out.String())
 	case <-time.After(1500 * time.Millisecond):
 	}
 	z.pmu.Lock()
