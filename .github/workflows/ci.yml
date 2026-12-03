@@ -70,6 +70,12 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version-file: go.mod
+      - name: Validate official zapret2 strategies on Windows
+        shell: pwsh
+        run: |
+          $env:NAIVKA_TEST_ZAPRET_ZIP = Join-Path $env:RUNNER_TEMP zapret-2.zip
+          Invoke-WebRequest https://github.com/Flowseal/zapret-discord-youtube/releases/download/2.0.0/zapret-discord-youtube-2.0.0.zip -OutFile $env:NAIVKA_TEST_ZAPRET_ZIP
+          go test -mod=vendor -count=1 -v -run '^TestZapretReleaseStrategies$' .
       - name: Lifecycle and update processes on Windows
         run: go test -v -mod=vendor -count=1 -timeout=3m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList)" ./...
 

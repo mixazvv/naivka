@@ -1,17 +1,21 @@
 package main
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Разбор настоящих bat-файлов Flowseal (копии в testdata/zapret, лицензия MIT).
 func TestParseStrategy(t *testing.T) {
 	bin, lists := `C:\Program Files\Naivka\zapret\1.10.3\bin`, `C:\Program Files\Naivka\zapret\1.10.3\lists`
 	for _, name := range []string{"general", "general (ALT)"} {
-		args, err := parseStrategy(filepath.Join("testdata", "zapret", name+".bat"), bin, lists, "12", "12")
+		args, err := parseStrategy(filepath.Join("testdata", "zapret", name+".bat"), bin, lists, "12", "12", "winws.exe")
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -81,4 +85,50 @@ func TestZapretDomainsAndLists(t *testing.T) {
 	if !strings.Contains(string(ex), "203.0.113.5") {
 		t.Errorf("адрес сервера не исключён из zapret: %s", ex)
 	}
+}
+
+func TestZapretReleaseStrategies(t *testing.T) {
+	archive := os.Getenv("NAIVKA_TEST_ZAPRET_ZIP")
+	if archive == "" {
+		t.Skip("official release fixture")
+	}
+	sum, err := fileSHA256(archive)
+	if err != nil || sum != "d684dd566ff286a4c4fc5615e06455058859f01e98142e2853468a9509ac3d70" {
+		t.Fatal("unexpected archive", err)
+	}
+	root := filepath.Join(t.TempDir(), "Naivka test")
+	if err := extractZip(archive, root); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateZapretRelease(root); err != nil {
+		t.Fatal(err)
+	}
+	lists := filepath.Join(root, "lists")
+	for name, value := range map[string]string{"list-exclude-user.txt": "domain.example.abc", "list-general-user.txt": "domain.example.abc", "ipset-exclude-user.txt": "203.0.113.113/32"} {
+		if err := os.WriteFile(filepath.Join(lists, name), []byte(value+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bin := filepath.Join(root, "bin")
+	files, _ := filepath.Glob(filepath.Join(root, "general*.bat"))
+	if len(files) < 20 {
+		t.Fatal("missing strategies")
+	}
+	for _, f := range files {
+		args, err := parseStrategy(f, bin, lists, "12", "12", "winws2.exe")
+		if err != nil || len(args) < 30 || !strings.Contains(strings.Join(args, " "), "--name=GooglevideoWS") {
+			t.Fatal(f, err)
+		}
+		if runtime.GOOS == "windows" {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			cmd := exec.CommandContext(ctx, filepath.Join(bin, "winws2.exe"), append([]string{"--dry-run"}, args...)...)
+			cmd.Dir = bin
+			out, err := cmd.CombinedOutput()
+			cancel()
+			if err != nil {
+				t.Fatalf("%s: %v: %s", f, err, out)
+			}
+		}
+	}
+	t.Log("validated strategies:", len(files))
 }

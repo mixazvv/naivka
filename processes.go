@@ -36,7 +36,7 @@ func (a *App) Processes() []ProcInfo {
 		}
 		seen[key] = &ProcInfo{Name: p.Name, Path: p.Path}
 	}
-	skip := map[string]bool{"naivka.exe": true, "sing-box.exe": true, "winws.exe": true, "tgwsproxy.exe": true, "msedgewebview2.exe": true}
+	skip := map[string]bool{"naivka.exe": true, "sing-box.exe": true, "winws.exe": true, "winws2.exe": true, "tgwsproxy.exe": true, "msedgewebview2.exe": true}
 	var out []ProcInfo
 	for k, v := range seen {
 		if !skip[k] {
