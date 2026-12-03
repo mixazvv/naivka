@@ -31,26 +31,30 @@ func sealSettings(s *Settings) (*Settings, error) {
 		}
 		*f = enc
 	}
-	seal(&c.Share.Password)
-	seal(&c.Telegram.Secret)
-	for i := range c.Subscriptions {
-		seal(&c.Subscriptions[i].URL)
-	}
-	for i := range c.Panels {
-		// Секретный путь и логин панели — такая же тайна, как пароль: по ним панель находят и подбирают.
-		for _, p := range []*string{&c.Panels[i].Pass, &c.Panels[i].Path, &c.Panels[i].User} {
-			seal(p)
-		}
-	}
-	for i := range c.Servers {
-		for _, f := range []*string{&c.Servers[i].Password, &c.Servers[i].UUID, &c.Servers[i].ObfsPassword} {
-			seal(f)
-		}
-	}
+	c.visitSecrets(seal)
 	if failed != nil {
 		return nil, failed
 	}
 	return c, nil
+}
+
+func (c *Settings) visitSecrets(visit func(*string)) {
+	visit(&c.Share.Password)
+	visit(&c.Telegram.Secret)
+	for i := range c.Subscriptions {
+		visit(&c.Subscriptions[i].URL)
+	}
+	for i := range c.Panels {
+		// Секретный путь и логин панели — такая же тайна, как пароль: по ним панель находят и подбирают.
+		for _, p := range []*string{&c.Panels[i].Pass, &c.Panels[i].Path, &c.Panels[i].User} {
+			visit(p)
+		}
+	}
+	for i := range c.Servers {
+		for _, f := range []*string{&c.Servers[i].Password, &c.Servers[i].UUID, &c.Servers[i].ObfsPassword} {
+			visit(f)
+		}
+	}
 }
 
 func openSettings(s *Settings) []string {

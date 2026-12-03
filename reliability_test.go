@@ -216,13 +216,6 @@ func TestUpdateRecoveryRoutes(t *testing.T) {
 			if kind == "active" {
 				a.life.updating = true
 			}
-			view := a.updateView()
-			if (kind == "busy" || kind == "active") && view.RecoveryPending != 0 {
-				t.Fatal("active update advertised as interrupted")
-			}
-			if kind == "success" && view.RecoveryPending != 1 {
-				t.Fatal("interrupted update not detected")
-			}
 			var post apiFunc
 			a.updateRecoveryRoutes(func(method, path string, f apiFunc) {
 				if method == "POST" {

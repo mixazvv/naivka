@@ -404,7 +404,7 @@ function guard(fn, name) {
 window.addEventListener('error', e => uiLog(`${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno})`));
 window.addEventListener('unhandledrejection', e => uiLog('promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 
-async function api(path, body) {
+async function api(path, body, timeout = 5 * 60 * 1000) {
   const opt = { method: body === undefined ? 'GET' : 'POST', headers: { 'X-Naivka-Token': TOKEN } };
   if (body !== undefined) {
     opt.headers['Content-Type'] = 'application/json';
@@ -412,14 +412,14 @@ async function api(path, body) {
   }
   // Ответ, который так и не пришёл, не должен навсегда оставить кнопку в «Подключение…»:
   // самые долгие действия (подключение с проверкой конфига) укладываются в пару минут.
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5 * 60 * 1000);
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), timeout);
   opt.signal = ctl.signal;
   let res;
   try {
     res = await fetch(path, opt);
   } catch (e) {
     clearTimeout(timer);
-    if (ctl.signal.aborted) { uiLog(`нет ответа за 5 минут: ${path}`); throw new Error('Naivka слишком долго не отвечает. Подробности — в журнале'); }
+    if (ctl.signal.aborted) { uiLog(`нет ответа за ${timeout} мс: ${path}`); throw new Error('Naivka слишком долго не отвечает. Подробности — в журнале'); }
     setOffline(true);
     throw new Error('Naivka не отвечает');
   }
@@ -4487,8 +4487,24 @@ async function boot() {
   $('#feedbackBtn').addEventListener('click', openFeedback);
   $('#achvBtn').addEventListener('click', () => openDiag('achv'));
   $('#helpBtn').addEventListener('click', openGuide);
-  try { S = await api('/api/settings'); }
-  catch (e) { setOffline(true); setOffline(true); setOffline(true); return; }
+  const retry = $('#bootRetry');
+  for (;;) {
+    for (const delay of [0, 250, 750]) {
+      if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+      try {
+        const settings = await api('/api/settings', undefined, 3000);
+        if (!Array.isArray(settings.servers)) throw new Error('Некорректный ответ настроек');
+        S = settings;
+        break;
+      } catch (_) { /* Retry only the initial read, never a settings write. */ }
+    }
+    if (S) break;
+    $('#offline').hidden = false;
+    retry.hidden = false;
+    await new Promise(resolve => retry.addEventListener('click', resolve, {once:true}));
+    retry.hidden = true;
+  }
+  setOffline(false);
   // Язык хранится в настройках; страница узнаёт его до загрузки из localStorage, чтобы не мигать русским.
   if ((S.lang === 'en' ? 'en' : 'ru') !== LANG) {
     try { localStorage.setItem('naivka-lang', S.lang === 'en' ? 'en' : 'ru'); location.reload(); return; } catch (_) { /* остаётся как есть */ }

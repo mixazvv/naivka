@@ -41,9 +41,8 @@ type selfUpdater struct {
 // AppUpdateView — состояние для интерфейса.
 type AppUpdateView struct {
 	AddonState
-	RecoveryPending int   `json:"recoveryPending,omitempty"`
-	Newer           bool  `json:"newer"`
-	Checked         int64 `json:"checked"`
+	Newer   bool  `json:"newer"`
+	Checked int64 `json:"checked"`
 }
 
 // parseVer: "v2.3.4" → [2 3 4]; не номер версии (сборка "dev") — nil.

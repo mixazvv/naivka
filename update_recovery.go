@@ -130,20 +130,6 @@ func inspectUpdateRecovery(dir, exe string, alive func(int) bool) (updateRecover
 	return p, nil
 }
 
-func (a *App) updateView() AppUpdateView {
-	v := a.self.view()
-	a.life.intentMu.Lock()
-	active := a.life.updating || a.life.closing
-	a.life.intentMu.Unlock()
-	if v.Busy == "" && !active {
-		if exe, err := os.Executable(); err == nil {
-			if p, err := inspectUpdateRecovery(a.dir, exe, recoveryProcessAlive); err == nil && !p.Active {
-				v.RecoveryPending = p.Pending
-			}
-		}
-	}
-	return v
-}
 func archiveInterruptedUpdate(dir, exe, revision string, alive func(int) bool) error {
 	// Caller serializes lifecycle and file replacement before inspecting again.
 	p, err := inspectUpdateRecovery(dir, exe, alive)

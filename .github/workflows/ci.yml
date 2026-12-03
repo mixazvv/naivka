@@ -26,6 +26,7 @@ jobs:
           node tests/vps-ui.cjs
           node tests/server-scores.cjs
           node tests/server-list.cjs
+          node tests/settings-save.cjs
           node tests/branch-geometry.cjs
           python3 scripts/sign-historical-releases.py --check-only
           python3 tests/historical-signatures.py
@@ -70,7 +71,7 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Lifecycle and update processes on Windows
-        run: go test -mod=vendor -count=1 -timeout=3m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList)" ./...
+        run: go test -v -mod=vendor -count=1 -timeout=3m -run "^(TestVersion|TestUpdate|TestSupervisor|TestFinalUpdate|TestLifecycle|TestExeCandidates|TestRepair|TestHomeLayout|TestUnknownHomeLayout|TestServerScores|TestServerChoice|TestServerScoreTick|TestServerFailback|TestVPSOwnHost|TestServerList)" ./...
 
   ui-regressions:
     runs-on: ubuntu-latest
