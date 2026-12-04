@@ -1,0 +1,104 @@
+/* Atlas uses print-map colours. The same inks label routes in the diagram and legend. */
+:root[data-atlas][data-solid] {
+  color-scheme: light;
+  --bg: #f2f0e7;
+  --nav: #e7e6da;
+  --surface: #faf9f2;
+  --raised: #e8e9de;
+  --ink: #202f29;
+  --muted: #526056;
+  --faint: #677066;
+  --line: #c7cbbd;
+  --layer: var(--surface);
+  --tunnel: #226248;
+  --tunnel-soft: #dce8da;
+  --direct: #246086;
+  --direct-soft: #dce7ed;
+  --tg: #665485;
+  --warn: #895110;
+  --warn-soft: #f0e2c8;
+  --danger: #a02f28;
+  --danger-soft: #f3dfda;
+  --on-accent: #fffef6;
+  --on-ink: #fffef6;
+  --logo: #24573f;
+  --logo-ink: #fffef6;
+  --chart-tunnel: var(--tunnel);
+  --chart-direct: var(--direct);
+  --r-lg: 6px;
+  --r-md: 4px;
+  --control-radius: 5px;
+  --shadow: 0 8px 26px #26352b24;
+}
+:root[data-atlas] :is(.brand, h1, .status-title, .live-head h3) {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+:root[data-atlas] .brand { font-size: 30px; }
+:root[data-atlas]:not([data-nav="wheel"]) .nav-item[aria-current="page"] {
+  background: #d3ddce;
+  color: #173d2b;
+  border-radius: 0 5px 5px 0;
+  box-shadow: inset 3px 0 var(--tunnel);
+}
+:root[data-atlas] .side-foot { border-top: 1px solid var(--line); padding-top: 10px; }
+:root[data-atlas][data-solid] .drawer { background: var(--bg); }
+:root[data-atlas][data-solid] .stage-inner { background: none; }
+:root[data-atlas][data-solid] .stage-head {
+  background: var(--surface);
+  border: 0;
+  border-block: 2px solid var(--ink);
+  border-radius: 0;
+  box-shadow: none;
+}
+:root[data-atlas] .home-compact .status-title { font-size: clamp(26px, 3vw, 40px); }
+:root[data-atlas] :is(.stage-head select, .live-speed, .scard-ms, .table) { font-variant-numeric: tabular-nums; }
+:root[data-atlas][data-solid] .btn.primary {
+  background: var(--tunnel);
+  border-color: var(--tunnel);
+  color: var(--on-accent);
+  border-radius: 5px;
+  box-shadow: none;
+}
+:root[data-atlas] .btn.primary:hover:enabled { background: #174b35; }
+:root[data-atlas] .btn:disabled { opacity: .65; }
+:root[data-atlas] .home-pulse { background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+:root[data-atlas] .home-pulse > .btn { border-radius: 3px; }
+:root[data-atlas] .lanes-box {
+  background-color: var(--surface);
+  background-image: radial-gradient(circle, #c5cbbe 0.8px, transparent 1px);
+  background-size: 16px 16px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+:root[data-atlas][data-solid] .branches .br-node:is(.route-node,.side,.end) {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 4px;
+  border-color: var(--line);
+  border-inline-start: 4px solid var(--c, var(--ink));
+  box-shadow: none;
+}
+:root[data-atlas] :is(.live-col,.home-idle-card,.settings-workspace) {
+  border-radius: 5px;
+  box-shadow: none;
+}
+:root[data-atlas] .live-head { border-bottom: 1px solid var(--line); }
+:root[data-atlas] .title-row { padding-bottom: 16px; border-bottom: 2px solid var(--ink); }
+:root[data-atlas] .server-list { gap: 0; }
+:root[data-atlas] .server-list .scard {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+}
+:root[data-atlas] .server-list .scard.sel { background: var(--tunnel-soft); }
+:root[data-atlas] .server-list .scard:hover { background: var(--raised); }
+:root[data-atlas] :is(dialog, select, option, .connection-choice) { background-color: var(--surface); color: var(--ink); }
+:root[data-atlas] :focus-visible { outline: 2px solid var(--direct); outline-offset: 2px; }
+.theme-tile[data-theme="atlas"] .theme-prev { background: #f2f0e7; border: 1px solid #c7cbbd; }
+.theme-tile[data-theme="atlas"] .theme-prev i:nth-child(1) { background: #24573f; border-radius: 1px; }
+.theme-tile[data-theme="atlas"] .theme-prev i:nth-child(2) { background: #d3ddce; border-radius: 1px; }
+.theme-tile[data-theme="atlas"] .theme-prev i:nth-child(3) { background: #246086; border-radius: 1px; }
+:root[data-atlas] body[data-state] .lanes-box.branches .power { filter: none; }
