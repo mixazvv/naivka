@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    };
    view='overview';main.replaceChildren(viewOverview());applyTheme();applySections();updateStatusNow();renderLive();
   });
-  for(const theme of ['dark','gold','blocks','custom'])for(const [width,height]of [[1280,720],[1920,1080],[600,900],[320,720]]){
+  for(const theme of ['dark','atlas','gold','blocks','custom'])for(const [width,height]of [[1280,720],[1920,1080],[600,900],[320,720]]){
    await page.setViewportSize({width,height});await page.evaluate(theme=>{S.theme=theme;applyTheme();updateStatus();renderLive();document.querySelector('#main').scrollTop=0;},theme);await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const geometry=await page.locator('#homeConnect').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width};});assert(geometry.top>=0&&geometry.bottom<=height&&geometry.width>=80,`${theme}/${width}: primary action outside viewport`);
    assert(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('home-compact')));assert.equal(await page.locator('#tileIp').isVisible(),false);

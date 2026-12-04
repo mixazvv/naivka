@@ -201,15 +201,16 @@ function applyTheme() {
   const gold = !!S && S.theme === 'gold';
   const blocks = !!S && S.theme === 'blocks';
   const root = document.documentElement;
+  root.toggleAttribute('data-atlas', S?.theme === 'atlas');
   root.dataset.theme = 'dark';
   root.dataset.nav = S && S.nav === 'wheel' ? 'wheel' : 'list';
   if (gold || blocks) root.dataset.skin = gold ? 'gold' : 'blocks'; else delete root.dataset.skin;
   applyAccent(S && S.accent);
   const custom = !!S && S.theme === 'custom';
   applyCustom(custom ? S.custom : null);
-  if (S && S.oled && !root.dataset.skin && !custom) root.dataset.oled = ''; else delete root.dataset.oled;
+  if (S && S.oled && S.theme !== 'atlas' && !root.dataset.skin && !custom) root.dataset.oled = ''; else delete root.dataset.oled;
   // Сплошной фон: в OLED, тематических стилях и своей теме полупрозрачный Mica не нужен.
-  if (root.dataset.skin || root.dataset.oled !== undefined || custom) root.dataset.solid = ''; else delete root.dataset.solid;
+  if (S?.theme === 'atlas' || root.dataset.skin || root.dataset.oled !== undefined || custom) root.dataset.solid = ''; else delete root.dataset.solid;
   if (root.dataset.skin === 'blocks' && root.dataset.prevSkin !== 'blocks' && $('#main') && $('#main').firstChild) setTimeout(() => chunkReveal($('#main'), 'var(--fog)'), 30);
   root.dataset.prevSkin = root.dataset.skin || '';
   Wall.apply(S, TOKEN);
@@ -277,7 +278,7 @@ function accentVars(hex) {
 function applyAccent(v) {
   const root = document.documentElement;
   const hex = parseHex(v) || ACCENT_DEFAULT;
-  if (root.dataset.skin || hex === ACCENT_DEFAULT) ACCENT_VARS.forEach(k => root.style.removeProperty(k));
+  if (root.hasAttribute('data-atlas') || root.dataset.skin || hex === ACCENT_DEFAULT) ACCENT_VARS.forEach(k => root.style.removeProperty(k));
   else for (const [k, val] of Object.entries(accentVars(hex))) root.style.setProperty(k, val);
   syncLogo();
 }
@@ -3875,7 +3876,7 @@ function buildCoreBox() {
 }
 
 // Темы — плитками с маленьким видом каждой: длинное название не переносится внутри переключателя.
-const THEMES = [['dark', 'Naivka Flow', 'Спокойная, с вашим акцентом'], ['gold', 'Никогда не проси об этом', 'Чёрный металл, янтарь и геометрия'], ['blocks', 'Пиксели', 'Песочные панели, коралл и крупные пиксели'], ['custom', 'Своя', 'Ваши цвета и шрифт']];
+const THEMES = [['dark', 'Naivka Flow', 'Спокойная, с вашим акцентом'], ['atlas', 'Атлас', 'Бумага, хвоя и цветные маршруты'], ['gold', 'Никогда не проси об этом', 'Чёрный металл, янтарь и геометрия'], ['blocks', 'Пиксели', 'Песочные панели, коралл и крупные пиксели'], ['custom', 'Своя', 'Ваши цвета и шрифт']];
 function themeTiles() {
   const box = h('div', { class: 'theme-tiles', role: 'radiogroup', 'aria-label': 'Тема' });
   const paint = () => box.querySelectorAll('.theme-tile').forEach(b => b.setAttribute('aria-checked', b.dataset.theme === (S.theme || 'dark') ? 'true' : 'false'));

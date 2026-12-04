@@ -285,7 +285,7 @@ type Settings struct {
 	SleepReconnect  bool             `json:"sleepReconnect"` // отключаться перед сном, подключаться после пробуждения
 	Notify          bool             `json:"notify"`
 	AutoStart       bool             `json:"autoStart"`
-	Theme           string           `json:"theme"`             // dark | gold («Никогда не проси об этом») | blocks («Пиксели») | custom («Своя»)
+	Theme           string           `json:"theme"`             // dark | atlas | gold («Никогда не проси об этом») | blocks («Пиксели») | custom («Своя»)
 	Custom          CustomTheme      `json:"custom"`            // цвета и шрифт темы «Своя»
 	Mascot          bool             `json:"mascot"`            // талисман внизу меню
 	PetTaskbar      bool             `json:"petTaskbar"`        // котёнок живёт на панели задач Windows, а не в меню
@@ -714,7 +714,7 @@ func (s *Settings) normalize() {
 	}
 	// Светлой темы и темы «как в Windows» больше нет: остаётся тёмная.
 	switch s.Theme {
-	case "dark", "gold", "blocks", "custom":
+	case "dark", "atlas", "gold", "blocks", "custom":
 	default:
 		s.Theme = "dark"
 	}

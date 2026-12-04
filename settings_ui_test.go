@@ -66,7 +66,7 @@ func TestNormalizeAccent(t *testing.T) {
 }
 
 func TestNormalizeThemeDarkOnly(t *testing.T) {
-	for in, want := range map[string]string{"light": "dark", "system": "dark", "dark": "dark", "gold": "gold", "blocks": "blocks"} {
+	for in, want := range map[string]string{"light": "dark", "system": "dark", "dark": "dark", "atlas": "atlas", "gold": "gold", "blocks": "blocks"} {
 		s := DefaultSettings()
 		s.Theme = in
 		s.normalize()
