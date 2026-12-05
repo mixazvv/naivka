@@ -30,7 +30,11 @@ func latestTag(repo string) (string, error) {
 	if i < 0 {
 		return "", fmt.Errorf("GitHub вернул неожиданный ответ (%s)", resp.Status)
 	}
-	return loc[i+5:], nil
+	tag := loc[i+5:]
+	if tag == "" || strings.ContainsAny(tag, `/\:%?#`) || tag == "." || tag == ".." {
+		return "", errors.New("GitHub вернул некорректный тег релиза")
+	}
+	return tag, nil
 }
 
 type progressFunc func(done, total int64)
@@ -66,9 +70,11 @@ func downloadTo(url, dst string, fn progressFunc) error {
 	}
 	left := int64(maxUnpacked)
 	err = copyLimited(io.MultiWriter(f, &countingWriter{total: resp.ContentLength, fn: fn}), resp.Body, &left)
-	f.Close()
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	defer os.Remove(tmp)
 	if err != nil {
-		os.Remove(tmp)
 		return err
 	}
 	return os.Rename(tmp, dst)
@@ -136,7 +142,9 @@ func extractZip(zipPath, dst string) error {
 		}
 		err = copyLimited(out, rc, &left)
 		rc.Close()
-		out.Close()
+		if closeErr := out.Close(); err == nil {
+			err = closeErr
+		}
 		if err != nil {
 			return err
 		}
@@ -146,12 +154,14 @@ func extractZip(zipPath, dst string) error {
 
 // AddonState — состояние установки и обновления для интерфейса.
 type AddonState struct {
-	Installed string `json:"installed"`
-	Latest    string `json:"latest"`
-	Busy      string `json:"busy"` // download | check | ""
-	Done      int64  `json:"done"`
-	Total     int64  `json:"total"`
-	Error     string `json:"error"`
+	Installed  string `json:"installed"`
+	Latest     string `json:"latest"`
+	Busy       string `json:"busy"` // download | check | ""
+	Done       int64  `json:"done"`
+	Total      int64  `json:"total"`
+	Error      string `json:"error"`
+	InUse      bool   `json:"inUse,omitempty"`
+	CheckError string `json:"checkError,omitempty"`
 }
 
 type addonBase struct {
@@ -223,10 +233,23 @@ var (
 	coreLatestMu sync.Mutex
 	coreLatest   string
 	updatesAt    int64
+	checkMu      sync.Mutex
+	checking     chan struct{}
+	checkErrors  = map[string]string{}
 	notified     = map[string]bool{}
 )
 
 func (a *App) checkUpdates(notify bool) {
+	checkMu.Lock()
+	if checking != nil {
+		done := checking
+		checkMu.Unlock()
+		<-done
+		return
+	}
+	checking = make(chan struct{})
+	checkMu.Unlock()
+	defer func() { checkMu.Lock(); close(checking); checking = nil; checkMu.Unlock() }()
 	type item struct {
 		name, repo string
 		installed  func() string
@@ -245,9 +268,21 @@ func (a *App) checkUpdates(notify bool) {
 			items = append(items, item{component.kind, component.repo, func() string { return component.snapshot().Installed }, component.setLatest})
 		}
 	}
+	type result struct {
+		i   item
+		tag string
+		err error
+	}
+	results := make(chan result, len(items))
 	for _, it := range items {
-		tag, err := latestTag(it.repo)
-		if err != nil {
+		go func(i item) { tag, err := latestTag(i.repo); results <- result{i, tag, err} }(it)
+	}
+	failures := map[string]string{}
+	for range items {
+		r := <-results
+		it, tag := r.i, r.tag
+		if r.err != nil {
+			failures[it.repo] = r.err.Error()
 			continue
 		}
 		it.set(tag)
@@ -258,6 +293,7 @@ func (a *App) checkUpdates(notify bool) {
 		}
 	}
 	coreLatestMu.Lock()
+	checkErrors = failures
 	updatesAt = time.Now().Unix()
 	coreLatestMu.Unlock()
 }
@@ -276,16 +312,23 @@ func (a *App) updatesLoop() {
 func (a *App) updatesView() UpdatesView {
 	st := a.core.Status()
 	coreLatestMu.Lock()
-	cl, at := coreLatest, updatesAt
+	cl, at, failures := coreLatest, updatesAt, checkErrors
 	coreLatestMu.Unlock()
-	core := AddonState{Latest: cl}
+	core := AddonState{Latest: cl, Error: st.Download.Error}
 	if st.Info.Version != "" {
 		core.Installed = "v" + st.Info.Version
 	}
 	if st.Download.Active {
 		core.Busy, core.Done, core.Total = "download", st.Download.Done, st.Download.Total
 	}
-	return UpdatesView{Core: core, Zapret: a.zapret.snapshot(), Telegram: a.tgws.snapshot(), Xray: a.xray.snapshot(), Naive: a.naive.snapshot(), Mieru: a.mieru.snapshot(), Checked: at}
+	v := UpdatesView{Core: core, Zapret: a.zapret.snapshot(), Telegram: a.tgws.snapshot(), Xray: a.xray.snapshot(), Naive: a.naive.snapshot(), Mieru: a.mieru.snapshot(), Checked: at}
+	v.Xray.InUse = a.xray.Running()
+	v.Naive.InUse = a.naive.inUse()
+	v.Mieru.InUse = a.mieru.inUse()
+	for repo, st := range map[string]*AddonState{"SagerNet/sing-box": &v.Core, zapretRepo: &v.Zapret, tgwsRepo: &v.Telegram, xrayRepo: &v.Xray, a.naive.repo: &v.Naive, a.mieru.repo: &v.Mieru} {
+		st.CheckError = failures[repo]
+	}
+	return v
 }
 
 var errNeedAdmin = errors.New("Нужны права администратора: перезапустите Naivka с правами (кнопка на этой странице)")

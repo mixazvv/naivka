@@ -26,11 +26,12 @@ type Xray struct {
 	addonBase
 	a *App
 
-	pmu   sync.Mutex
-	cmd   *exec.Cmd
-	done  chan struct{}
-	key   string
-	ports map[string]int
+	installMu sync.Mutex
+	pmu       sync.Mutex
+	cmd       *exec.Cmd
+	done      chan struct{}
+	key       string
+	ports     map[string]int
 
 	stopping bool
 	revives  crashBudget
@@ -78,6 +79,9 @@ func xrayAsset() string {
 }
 
 func (x *Xray) Install() error {
+	if x.Running() {
+		return errors.New("сначала отключите VPN, затем повторите обновление Xray")
+	}
 	if !x.setBusy("download") {
 		return nil
 	}
@@ -111,12 +115,20 @@ func (x *Xray) install() error {
 	if err := verifyAsset(xrayRepo, tag, xrayAsset(), zipPath); err != nil {
 		return err
 	}
-	x.Stop()
-	if err := extractCore(zipPath, x.dir(), []string{xrayExe()}); err != nil {
+	stage, err := componentStage(x.dir(), tag)
+	if err != nil {
 		return err
 	}
-	_ = os.Chmod(x.exePath(), 0o755)
-	if err := os.WriteFile(filepath.Join(x.dir(), "version.txt"), []byte(tag), 0o644); err != nil {
+	defer os.RemoveAll(stage)
+	if err = extractCore(zipPath, stage, []string{xrayExe()}); err != nil {
+		return err
+	}
+	x.installMu.Lock()
+	defer x.installMu.Unlock()
+	if x.Running() {
+		return errors.New("сначала отключите VPN, затем повторите обновление Xray")
+	}
+	if err = commitComponent(stage, x.dir(), []string{xrayExe(), "version.txt"}, nil); err != nil {
 		return err
 	}
 	x.mu.Lock()
@@ -234,6 +246,8 @@ func (x *Xray) Sync(servers map[string]Server) map[string]int {
 }
 
 func (x *Xray) start(cfgPath string, ports map[string]int) error {
+	x.installMu.Lock()
+	defer x.installMu.Unlock()
 	cmd := exec.Command(x.exePath(), "run", "-c", cfgPath)
 	cmd.Dir = x.dir()
 	hideWindow(cmd)

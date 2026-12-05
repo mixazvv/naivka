@@ -93,7 +93,13 @@ func (t *TgWs) install() error {
 	if err := os.MkdirAll(t.dir(), 0o755); err != nil {
 		return err
 	}
-	tmp := t.exePath() + ".new"
+	stage, err := componentStage(t.dir(), tag)
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	name := filepath.Base(t.exePath())
+	tmp := filepath.Join(stage, name)
 	url := fmt.Sprintf("https://github.com/%s/releases/download/%s/%s", tgwsRepo, tag, tgwsAsset())
 	if err := downloadTo(url, tmp, t.progress); err != nil {
 		return err
@@ -102,25 +108,29 @@ func (t *TgWs) install() error {
 		os.Remove(tmp)
 		return err
 	}
-	wasRunning := t.Running()
-	t.Stop()
-	if err := replaceExe(tmp, t.exePath()); err != nil {
-		os.Remove(tmp)
-		if wasRunning { // прежняя версия на месте — пусть работает дальше
-			t.Start(t.a.settingsCopy())
-		}
-		return fmt.Errorf("не удалось заменить программу: %v", err)
+	if err := os.Chmod(tmp, 0755); err != nil {
+		return err
 	}
-	_ = os.Chmod(t.exePath(), 0o755)
-	if err := os.WriteFile(filepath.Join(t.dir(), "version.txt"), []byte(tag), 0o644); err != nil {
+	t.startMu.Lock()
+	defer t.startMu.Unlock()
+	wasRunning := t.Running()
+	var restart func() error
+	if wasRunning {
+		t.stopLocked()
+		settings := t.a.settingsCopy()
+		restart = func() error { return t.startLocked(settings) }
+	}
+	if err := commitComponent(stage, t.dir(), []string{name, "version.txt"}, restart); err != nil {
+		if wasRunning {
+			if e := restart(); e != nil {
+				return fmt.Errorf("%w; повторный запуск: %v", err, e)
+			}
+		}
 		return err
 	}
 	t.mu.Lock()
 	t.state.Installed = tag
 	t.mu.Unlock()
-	if wasRunning {
-		return t.Start(t.a.settingsCopy())
-	}
 	return nil
 }
 
@@ -177,10 +187,13 @@ func (t *TgWs) Running() bool {
 func (t *TgWs) Start(s *Settings) error {
 	t.startMu.Lock()
 	defer t.startMu.Unlock()
+	return t.startLocked(s)
+}
+func (t *TgWs) startLocked(s *Settings) error {
 	if _, err := os.Stat(t.exePath()); err != nil {
 		return errors.New("tg-ws-proxy ещё не установлен")
 	}
-	t.Stop()
+	t.stopLocked()
 	killImage(t.exePath()) // осиротевшие копии: от прошлого запуска или дочерние PyInstaller
 	os.Remove(t.exePath() + ".old")
 	inner, err := freePort()
@@ -253,7 +266,8 @@ func (t *TgWs) revive(msg string) {
 	}
 }
 
-func (t *TgWs) Stop() {
+func (t *TgWs) Stop() { t.startMu.Lock(); defer t.startMu.Unlock(); t.stopLocked() }
+func (t *TgWs) stopLocked() {
 	t.pmu.Lock()
 	cmd := t.cmd
 	if cmd == nil {

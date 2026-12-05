@@ -196,25 +196,35 @@ func (z *Zapret) install() error {
 	if err := verifyAsset(zapretRepo, tag, "zapret-discord-youtube-"+tag+".zip", zipPath); err != nil {
 		return err
 	}
-	tmp := filepath.Join(z.dir(), tag+".new")
-	_ = os.RemoveAll(tmp)
-	if err := extractZip(zipPath, tmp); err != nil {
+	stage, err := componentStage(z.dir(), tag)
+	if err != nil {
 		return err
 	}
-	if err := validateZapretRelease(tmp); err != nil {
+	defer os.RemoveAll(stage)
+	tmp := filepath.Join(stage, tag)
+	if err = extractZip(zipPath, tmp); err != nil {
 		return err
 	}
+	if err = validateZapretRelease(tmp); err != nil {
+		return err
+	}
+	z.startMu.Lock()
+	defer z.startMu.Unlock()
 	prev := readVersion(z.dir())
 	wasRunning := z.Running()
+	var restart func() error
 	if wasRunning {
-		z.Stop()
+		z.stop()
+		settings := z.a.settingsCopy()
+		restart = func() error { return z.startLocked(settings, settings.Zapret.Strategy) }
+		defer func() { go z.a.applyZapretRoute() }()
 	}
-	final := filepath.Join(z.dir(), tag)
-	_ = os.RemoveAll(final)
-	if err := os.Rename(tmp, final); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(z.dir(), "version.txt"), []byte(tag), 0o644); err != nil {
+	if err = commitComponent(stage, z.dir(), []string{tag, "version.txt"}, restart); err != nil {
+		if wasRunning {
+			if e := restart(); e != nil {
+				return fmt.Errorf("%w; повторный запуск: %v", err, e)
+			}
+		}
 		return err
 	}
 	z.mu.Lock()
@@ -223,26 +233,9 @@ func (z *Zapret) install() error {
 	// Оставляем текущую и предыдущую версии.
 	entries, _ := os.ReadDir(z.dir())
 	for _, e := range entries {
-		if e.IsDir() && e.Name() != tag && e.Name() != prev {
+		if e.IsDir() && e.Name() != tag && e.Name() != prev && !strings.HasPrefix(e.Name(), ".") {
 			_ = os.RemoveAll(filepath.Join(z.dir(), e.Name()))
 		}
-	}
-	if wasRunning {
-		settings := z.a.settingsCopy()
-		err := z.Start(settings)
-		if err != nil && prev != "" && prev != tag {
-			if restore := os.WriteFile(filepath.Join(z.dir(), "version.txt"), []byte(prev), 0o644); restore != nil {
-				return fmt.Errorf("%v; восстановление версии: %w", err, restore)
-			}
-			z.mu.Lock()
-			z.state.Installed = prev
-			z.mu.Unlock()
-			if restore := z.Start(settings); restore != nil {
-				return fmt.Errorf("%v; запуск прежней версии: %w", err, restore)
-			}
-		}
-		go z.a.applyZapretRoute()
-		return err
 	}
 	return nil
 }
@@ -555,6 +548,12 @@ func zapretConflict() string {
 func (z *Zapret) Start(s *Settings) error { return z.startStrategy(s, s.Zapret.Strategy) }
 
 func (z *Zapret) startStrategy(s *Settings, strategy string) error {
+	z.startMu.Lock()
+	defer z.startMu.Unlock()
+	return z.startLocked(s, strategy)
+}
+
+func (z *Zapret) startLocked(s *Settings, strategy string) error {
 	if runtime.GOOS != "windows" {
 		return errors.New("zapret работает только в Windows")
 	}
@@ -573,8 +572,6 @@ func (z *Zapret) startStrategy(s *Settings, strategy string) error {
 	if !knownStrategy(z.Strategies(), strategy) {
 		return fmt.Errorf("неизвестная стратегия zapret %q — выберите из списка", strategy)
 	}
-	z.startMu.Lock()
-	defer z.startMu.Unlock()
 	z.stop()
 	if c := zapretConflict(); c != "" {
 		return errors.New(c)
