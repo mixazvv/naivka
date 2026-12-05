@@ -636,6 +636,9 @@ func (c *Core) download() (string, error) {
 	name := fmt.Sprintf("sing-box-%s-windows-%s%s.zip", ver, runtime.GOARCH, suffix)
 	asset := fmt.Sprintf("%s/releases/download/%s/%s", singboxRepo, tag, name)
 
+	if err := os.MkdirAll(c.runDir(), 0700); err != nil {
+		return "", err
+	}
 	tmp, err := os.CreateTemp(c.runDir(), "core-*.zip")
 	if err != nil {
 		return "", err
@@ -656,7 +659,15 @@ func (c *Core) download() (string, error) {
 	if err := os.MkdirAll(c.coreDir(), 0o755); err != nil {
 		return "", err
 	}
-	if err := extractCore(tmp.Name(), c.coreDir(), want); err != nil {
+	stage, err := os.MkdirTemp(c.coreDir(), ".component-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(stage)
+	if err := extractCore(tmp.Name(), stage, want); err != nil {
+		return "", err
+	}
+	if err := commitComponent(stage, c.coreDir(), want, nil); err != nil {
 		return "", err
 	}
 	return ver, nil
@@ -694,7 +705,9 @@ func extractCore(zipPath, dst string, want []string) error {
 		}
 		err = copyLimited(out, rc, &left)
 		rc.Close()
-		out.Close()
+		if closeErr := out.Close(); err == nil {
+			err = closeErr
+		}
 		if err != nil {
 			os.Remove(tmp)
 			return err

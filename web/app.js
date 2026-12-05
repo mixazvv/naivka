@@ -4586,7 +4586,7 @@ async function refreshAddons() {
   const u = AD.updates;
   const newer = (x = {}) => x.installed && x.latest && x.installed !== x.latest;
   const badge = $('#navBadge');
-  if (badge) badge.hidden = !(newer(u.zapret) || newer(u.telegram) || newer(u.core) || newer(u.naive) || newer(u.mieru) || (AD.zapret.degraded));
+  if (badge) badge.hidden = !(newer(u.zapret) || newer(u.telegram) || newer(u.core) || newer(u.naive) || newer(u.mieru) || newer(u.xray) || (AD.zapret.degraded));
   if (view === 'bypass') renderBypass();
   if (view === 'settings') renderVersions();
 }
@@ -4638,7 +4638,7 @@ function renderBypass() {
 }
 
 function renderVersions() {
-  if (AD) patch('versionsBox', JSON.stringify(AD.updates), () => [versionsCard(AD.updates)]);
+  if (AD) patch('versionsBox', JSON.stringify([AD.updates, ST?.admin, ST?.running, ST?.starting, checkingComponents, [...pendingComponents]]), () => [versionsCard(AD.updates)]);
 }
 
 function zapretCard(z) {
@@ -4732,26 +4732,74 @@ function telegramCard(t) {
         h('small', null, 'Если провайдер режет прямые соединения с серверами Telegram, без этого Telegram не загрузится. Без подключения tg-ws-proxy работает напрямую, как раньше.'))) : null);
 }
 
-function versionsCard(u) {
-  const row = (name, st = {}) => h('tr', null, h('td', null, name), h('td', { class: 'num' }, st.installed || '—'),
-    h('td', { class: 'num ' + (st.latest && st.installed && st.latest !== st.installed ? 'delay mid' : 'cell-sub') }, st.latest || '—'));
-  return h('div', { class: 'versions-box mt' },
-    h('div', { class: 'addon-head' }, h('div', null, h('h3', null, 'Версии компонентов'),
-      h('p', { class: 'hint' }, u.checked ? 'Проверено в ' + fmtTime(u.checked) + '. Ядро обновляется в «Ядре sing-box», zapret и tg-ws-proxy — в «Обходе».' : 'Ещё не проверялось.')),
-      h('button', { class: 'btn', onclick: async () => { toast('Проверяю…'); try { await api('/api/addons/check', {}); } catch (e) { toast(e.message, true); } refreshAddons(); } }, 'Проверить сейчас')),
-    h('table', { class: 'table versions mt' },
-      h('thead', null, h('tr', null, h('th', null, 'Компонент'), h('th', null, 'Установлено'), h('th', null, 'Последняя'))),
-      h('tbody', null, row('Ядро sing-box', u.core), row('zapret', u.zapret), row('tg-ws-proxy', u.telegram), row('Xray (для xHTTP)', u.xray || {}), row('NaïveProxy', u.naive || {}), row('Mieru', u.mieru || {}))),
-    ...[['naive', 'NaïveProxy'], ['mieru', 'Mieru']].map(([key, title]) => {
-      const st = u[key] || {};
-      return h('div', { class: 'row mt' }, h('button', { class: 'btn small', disabled: !!st.busy, onclick: () => act('/api/' + key + '/install') }, st.busy ? 'Загрузка…' : (st.installed ? 'Обновить ' : 'Установить ') + title),
-        h('span', { class: 'hint' }, key === 'naive' ? 'Официальный клиент. После установки используется для Naive; UDP-over-TCP остаётся на sing-box.' : 'Официальный клиент для ссылок mieru://, mierus:// и JSON-профилей.'));
-    }),
-    u.xray && !u.xray.installed ? h('div', { class: 'row mt' }, h('button', { class: 'btn small', onclick: () => act('/api/xray/install') }, 'Установить Xray'),
-      h('span', { class: 'hint' }, 'Нужен только для серверов на транспорте xHTTP.')) : null,
-    u.xray && u.xray.installed && u.xray.latest && u.xray.latest !== u.xray.installed ? h('div', { class: 'row mt' }, h('button', { class: 'btn small', onclick: () => act('/api/xray/install') }, `Обновить Xray до ${u.xray.latest}`)) : null);
+const componentDownloads = [
+  ['core', 'Ядро sing-box', '/api/core/download'],
+  ['zapret', 'zapret', '/api/zapret/install'],
+  ['telegram', 'tg-ws-proxy', '/api/tg/install'],
+  ['xray', 'Xray (для xHTTP)', '/api/xray/install'],
+  ['naive', 'NaïveProxy', '/api/naive/install'],
+  ['mieru', 'Mieru', '/api/mieru/install'],
+];
+let checkingComponents = false;
+const pendingComponents = new Set();
+
+function componentBlock(key) {
+  if (ST?.legacy && ['zapret', 'naive', 'mieru'].includes(key)) return 'Требуется Windows 10 или новее';
+  if (key === 'zapret' && ST?.os === 'windows' && !ST.admin) return 'Нужны права администратора';
+  if ((key === 'core' && (ST?.running || ST?.starting)) || AD?.updates?.[key]?.inUse)
+    return 'Сначала отключите VPN';
+  return '';
 }
 
+async function requestComponentUpdates(items) {
+  const available = items.filter(([key]) => !pendingComponents.has(key) && !componentBlock(key));
+  available.forEach(([key]) => pendingComponents.add(key));
+  renderVersions();
+  try {
+    for (const [, name, path] of available) {
+      try { await api(path, {}); } catch (e) { toast(name + ' — ' + e.message, true); }
+    }
+    await refreshAddons();
+  } finally {
+    available.forEach(([key]) => pendingComponents.delete(key));
+    renderVersions();
+  }
+}
+
+function versionsCard(u) {
+  const newer = st => st.installed && st.latest && st.latest !== st.installed && !st.checkError;
+  const updates = componentDownloads.filter(([key]) => {
+    const st = u[key] || {};
+    return newer(st) && !st.busy && !pendingComponents.has(key) && !componentBlock(key);
+  });
+  const rows = componentDownloads.map(item => {
+    const [key, name] = item, st = u[key] || {};
+    const blocked = componentBlock(key);
+    const busy = st.busy || pendingComponents.has(key);
+    const action = !st.installed || newer(st) || st.error;
+    return h('tr', null, h('td', null, name), h('td', {class:'num'}, st.installed || '—'),
+      h('td', {class:'num'}, st.checkError ? '—' : st.latest || '—'),
+      h('td', null, busy ? busyLine({...st, busy:'download', done:st.done || 0})
+        : action && h('button', {class:'btn small', disabled:!!blocked, onclick:()=>requestComponentUpdates([item])},
+          st.error ? 'Повторить' : st.installed ? 'Обновить' : 'Установить'),
+        blocked && action && h('p', {class:'hint'}, blocked),
+        blocked && action && key === 'zapret' && !ST?.legacy && h('button',{class:'btn small',onclick:elevate},'Перезапустить с правами'),
+        st.error && h('p', {class:'err-text'}, st.error),
+        st.checkError && h('p', {class:'err-text'}, st.checkError)));
+  });
+  return h('div', {class:'versions-box mt'},
+    h('div', {class:'addon-head'}, h('div', null, h('h3', null, 'Версии компонентов'),
+      h('p', {class:'hint'}, u.checked ? 'Проверено в ' + fmtTime(u.checked) : 'Ещё не проверялось.')),
+      h('div', {class:'row'}, h('button', {class:'btn', disabled:checkingComponents, onclick:async()=>{
+        checkingComponents=true; renderVersions();
+        try { await api('/api/addons/check', {}); await refreshAddons(); }
+        catch(e){toast(e.message,true);} finally {checkingComponents=false;renderVersions();}
+      }}, checkingComponents ? 'Проверяю…' : 'Проверить сейчас'),
+      updates.length > 0 && h('button', {class:'btn primary', onclick:()=>requestComponentUpdates(updates)}, 'Обновить доступные'))),
+    h('div', {style:'overflow-x:auto'}, h('table', {class:'table versions mt'},
+      h('thead', null, h('tr', null, ...['Компонент','Установлено','Последняя','Действие'].map(t=>h('th',null,t)))),
+      h('tbody', null, rows))));
+}
 
 // ---------- подбор: результаты по сайтам ----------
 const siteLabel = r => r.mine ? displayDomain(r.name)

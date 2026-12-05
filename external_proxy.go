@@ -71,7 +71,11 @@ func externalAsset(kind, tag, goos, arch string) (string, error) {
 	}
 	return "mieru_" + strings.TrimPrefix(tag, "v") + "_windows_" + arch + ".zip", nil
 }
+func (x *ExternalProxy) inUse() bool { x.op.Lock(); defer x.op.Unlock(); return len(x.children) != 0 }
 func (x *ExternalProxy) Install() error {
+	if x.inUse() {
+		return errors.New("сначала отключите VPN, затем повторите обновление компонента")
+	}
 	if legacyWindows() {
 		return errors.New("официальный компонент требует современной Windows; существующие подключения sing-box сохранены")
 	}
@@ -102,7 +106,7 @@ func (x *ExternalProxy) install() error {
 	if err = os.MkdirAll(x.dir(), 0700); err != nil {
 		return err
 	}
-	stage, err := os.MkdirTemp(x.dir(), "stage-")
+	stage, err := componentStage(x.dir(), tag)
 	if err != nil {
 		return err
 	}
@@ -114,7 +118,11 @@ func (x *ExternalProxy) install() error {
 	if err = verifyAsset(x.repo, tag, asset, archive); err != nil {
 		return err
 	}
-	if err = extractCore(archive, stage, []string{x.exe()}); err != nil {
+	current := filepath.Join(stage, "current")
+	if err = os.Mkdir(current, 0700); err != nil {
+		return err
+	}
+	if err = extractCore(archive, current, []string{x.exe()}); err != nil {
 		return err
 	}
 	_ = os.Remove(archive)
@@ -123,27 +131,7 @@ func (x *ExternalProxy) install() error {
 	if len(x.children) != 0 {
 		return errors.New("сначала отключите VPN, затем повторите обновление компонента")
 	}
-	current, backup := filepath.Join(x.dir(), "current"), filepath.Join(x.dir(), "previous")
-	if err = os.RemoveAll(backup); err != nil {
-		return err
-	}
-	had := fileExists(filepath.Join(current, x.exe()))
-	if had {
-		if err = os.Rename(current, backup); err != nil {
-			return err
-		}
-	}
-	if err = os.Rename(stage, current); err != nil {
-		if had {
-			_ = os.Rename(backup, current)
-		}
-		return err
-	}
-	if err = os.WriteFile(filepath.Join(x.dir(), "version.txt"), []byte(tag), 0600); err != nil {
-		_ = os.RemoveAll(current)
-		if had {
-			_ = os.Rename(backup, current)
-		}
+	if err = commitComponent(stage, x.dir(), []string{"current", "version.txt"}, nil); err != nil {
 		return err
 	}
 	x.mu.Lock()
