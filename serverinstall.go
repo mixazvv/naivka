@@ -794,7 +794,9 @@ func (a *App) serverInstallRoutes(api func(method, path string, f apiFunc)) {
 		if err != nil {
 			return nil, err
 		}
-		openURL(u)
+		if err := openURL(u); err != nil {
+			return nil, err
+		}
 		return map[string]string{"url": u}, nil
 	})
 }

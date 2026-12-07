@@ -21,7 +21,7 @@ function vpsAddressDialog(host) {
       h('li', null, 'Проверьте текущие адреса и маршруты: ', h('code', null, 'ip -br addr'), ', ', h('code', null, 'ip route'), '.'),
       h('li', null, 'Обновите сетевую конфигурацию Linux по инструкции Fornex. Для netplan используйте netplan try с автоматическим возвратом; оставайтесь в консоли хостинга.'),
       h('li', null, 'Проверьте доступность нового IP и порта SSH, затем вернитесь в этот мастер.')),
-    h('a', { href: 'https://ru.fornex.com/help/change_ip/', target: '_blank', rel: 'noopener noreferrer' }, 'Инструкция Fornex'),
+    h('button', { type:'button', class:'btn link', onclick:()=>api('/api/open',{link:'fornex'}).catch(e=>toast(e.message,true)) }, 'Инструкция Fornex'),
     h('p', { class: 'hint' }, 'Naivka обновляет свои подключения после восстановления сети. Адреса интерфейсов, шлюз и DNS-записи хостинга задаются в консоли и панели хостинга.'));
   const dialog = openDialog(h('h2', null, 'Смена IP VPS'),
     manual ? h('p',{class:'hint'},'Для своего VPS, который ещё не добавлен в Naivka. Укажите прежний и новый IP — мастер найдёт сохранённые подключения с прежним адресом. Пароль SSH не нужен.') : h('p', { class: 'hint' }, (host.name || host.host) + ' · текущий адрес ' + host.host),

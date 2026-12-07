@@ -4,9 +4,11 @@ package main
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"unsafe"
@@ -131,49 +133,110 @@ func attachToJob(p *os.Process) {
 
 // ---------- окно интерфейса ----------
 
-func findBrowser() string {
-	roots := []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LocalAppData")}
-	for _, rel := range []string{`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`} {
+// Query the default web browser without asking Windows to open a protocol.
+var assocQueryString = syscall.NewLazyDLL("shlwapi.dll").NewProc("AssocQueryStringW")
+
+func associatedBrowser(scheme string) string {
+	var buf [32768]uint16
+	size := uint32(len(buf))
+	// ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE.
+	hr, _, _ := assocQueryString.Call(0x1000, 2, uintptr(unsafe.Pointer(u16(scheme))), uintptr(unsafe.Pointer(u16("open"))), uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&size)))
+	if hr != 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf[:])
+}
+
+var browserLocations = []string{
+	`Microsoft\Edge\Application\msedge.exe`, `Google\Chrome\Application\chrome.exe`,
+	`Mozilla Firefox\firefox.exe`, `BraveSoftware\Brave-Browser\Application\brave.exe`,
+	`Yandex\YandexBrowser\Application\browser.exe`, `Vivaldi\Application\vivaldi.exe`,
+	`Opera\opera.exe`,
+}
+
+func browserCandidates(scheme string) []string {
+	roots := []string{knownFolder(&folderProgramFiles), knownFolder(&folderProgramFilesX86)}
+	elevated := isAdmin()
+	if !elevated {
+		roots = append(roots, os.Getenv("LOCALAPPDATA"))
+	}
+	return installedBrowsers(associatedBrowser(scheme), roots, elevated)
+}
+
+func installedBrowsers(preferred string, roots []string, elevated bool) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(path string) {
+		if !filepath.IsAbs(path) {
+			return
+		}
+		path = filepath.Clean(path)
+		k := strings.ToLower(path)
+		if seen[k] {
+			return
+		}
+		seen[k] = true
+		if st, err := os.Stat(path); err == nil && st.Mode().IsRegular() {
+			out = append(out, path)
+		}
+	}
+	for _, rel := range browserLocations {
+		if !strings.EqualFold(filepath.Base(preferred), filepath.Base(rel)) {
+			continue
+		}
+		if !elevated {
+			add(preferred)
+			break
+		}
+		// In an elevated process the user-controlled association can only
+		// select one of the known machine installation paths.
 		for _, root := range roots {
-			if root == "" {
-				continue
-			}
-			p := filepath.Join(root, rel)
-			if fileExists(p) {
-				return p
+			if root != "" && strings.EqualFold(filepath.Join(root, rel), preferred) {
+				add(preferred)
+				break
 			}
 		}
 	}
-	return ""
+	for _, rel := range browserLocations {
+		for _, root := range roots {
+			if root != "" {
+				add(filepath.Join(root, rel))
+			}
+		}
+	}
+	return out
 }
 
-// browserProfile — отдельный профиль Edge для окна Naivka (у запущенной с правами — свой).
 func browserProfile(dir string) string {
-	if isAdmin() {
-		return filepath.Join(dir, "window-admin")
+	if root := protectedBase(); root != "" {
+		return filepath.Join(root, "window-admin")
 	}
 	return filepath.Join(dir, "window")
 }
 
-// openWindow открывает интерфейс отдельным окном Edge (режим приложения, без вкладок
-// и адресной строки). Возвращает процесс окна, если его можно отслеживать.
-func openWindow(url, profile string) *exec.Cmd {
-	if b := findBrowser(); b != "" {
-		cmd := exec.Command(b,
-			"--app="+url,
-			"--user-data-dir="+profile,
-			"--window-size=1180,820",
-			"--no-first-run",
-			"--no-default-browser-check",
-			"--disable-features=Translate",
-			"--lang=ru",
-		)
+func launchWebLink(raw, profile string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return fmt.Errorf("некорректная веб-ссылка")
+	}
+	for _, path := range browserCandidates(u.Scheme) {
+		args := []string{raw}
+		if profile != "" && !strings.EqualFold(filepath.Base(path), "firefox.exe") {
+			args = []string{"--app=" + raw, "--user-data-dir=" + profile, "--window-size=1180,820", "--no-first-run", "--no-default-browser-check", "--disable-features=Translate", "--lang=ru"}
+		}
+		cmd := exec.Command(path, args...)
 		if err := cmd.Start(); err == nil {
-			return cmd
+			go cmd.Wait()
+			return nil
 		}
 	}
-	_ = exec.Command(sysExe("rundll32"), "url.dll,FileProtocolHandler", url).Start()
-	return nil
+	return fmt.Errorf("не удалось запустить браузер. Установите Edge, Chrome или Firefox")
+}
+
+func openWindow(raw, profile string) {
+	if err := launchWebLink(raw, profile); err != nil {
+		messageBox("Naivka", "Для окна Naivka нужен WebView2 или браузер. "+err.Error())
+	}
 }
 
 var (
@@ -210,6 +273,15 @@ func protectedBase() string {
 	return filepath.Join(pf, "Naivka")
 }
 
-func openURL(u string) {
-	_ = exec.Command(sysExe("rundll32"), "url.dll,FileProtocolHandler", u).Start()
+func openURL(u string) error {
+	if !strings.HasPrefix(u, "tg://") {
+		return launchWebLink(u, "")
+	}
+	// Telegram links still belong to the registered Telegram client.
+	info := shellExecuteInfo{fMask: 0x400 | 0x100, lpFile: u16(u), nShow: 1}
+	info.cbSize = uint32(unsafe.Sizeof(info))
+	if r, _, _ := procShellExecuteExW.Call(uintptr(unsafe.Pointer(&info))); r == 0 {
+		return fmt.Errorf("не удалось открыть Telegram Desktop")
+	}
+	return nil
 }
