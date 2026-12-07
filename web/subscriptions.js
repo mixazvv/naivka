@@ -57,17 +57,36 @@ const SubscriptionsUI=(()=>{
   let token='',working=false;
   const client=clientSelect();
   const url=h('input',{type:'url',placeholder:'https://…',spellcheck:'false','aria-label':'Ссылка на подписку'}),name=h('input',{type:'text',maxlength:80,placeholder:'Необязательно','aria-label':'Название подписки'}),auto=h('input',{type:'checkbox',checked:true}),error=h('p',{class:'err-text',role:'status'}),preview=h('div',{class:'subscription-preview'});
-  const confirm=h('button',{class:'btn primary',disabled:true,onclick:async()=>{
-   if(working||!token)return;working=true;confirm.disabled=true;load.disabled=true;
-   try{if(await saveNow()===false)throw new Error('Сначала сохраните изменения настроек');const r=await api('/api/subscriptions/add',{token});adopt(r.settings);renderServers(true);updateStatus();dialog.close();toast('Подписка добавлена');}
-   catch(e){error.textContent=e.message;}finally{working=false;confirm.disabled=!token;load.disabled=false;}
-  }},'Добавить');
-  const invalidate=()=>{token='';confirm.disabled=true;preview.replaceChildren();error.textContent='';};[url,name,auto,client].forEach(e=>e.addEventListener('input',invalidate));
-  const load=h('button',{class:'btn',onclick:async()=>{
-   if(working)return;working=true;invalidate();load.disabled=true;url.disabled=name.disabled=auto.disabled=client.disabled=true;error.textContent='Загружаю…';
-   try{const r=await api('/api/subscriptions/preview',{url:url.value,name:name.value,auto:auto.checked,client:client.value});if(!dialog.isConnected)return;token=r.token;preview.replaceChildren(h('div',null,h('b',null,'Найдено серверов: '+r.count),h('ul',null,r.names.slice(0,8).map(n=>h('li',null,n))),r.count>8?h('p',{class:'hint'},'Ещё '+(r.count-8)):null));error.textContent=r.skipped?'Пропущено неподдерживаемых строк: '+r.skipped:'';confirm.disabled=false;}
-   catch(e){error.textContent=e.message;}finally{working=false;load.disabled=false;url.disabled=name.disabled=auto.disabled=client.disabled=false;}
-  }},'Посмотреть серверы');
+  const fields=[url,name,auto,client];
+  const confirm=h('button',{class:'btn primary',disabled:true,onclick:()=>submit(true)},'Добавить');
+  const load=h('button',{class:'btn',disabled:true,onclick:()=>submit(false)},'Посмотреть серверы');
+  function controls(){
+   const disabled=working||!url.value.trim();
+   confirm.disabled=load.disabled=disabled;
+   fields.forEach(field=>{field.disabled=working;});
+  }
+  for(const field of fields)field.addEventListener('input',()=>{
+   token='';preview.replaceChildren();error.textContent='';controls();
+  });
+  async function submit(commit){
+   if(working||!url.value.trim())return;
+   working=true;controls();error.textContent='Загружаю…';
+   try{
+    if(!token||!commit){
+     const result=await api('/api/subscriptions/preview',{url:url.value.trim(),name:name.value,auto:auto.checked,client:client.value});
+     if(!dialog.open)return;
+     token=result.token;
+     preview.replaceChildren(h('b',null,'Найдено серверов: '+result.count),h('ul',null,result.names.slice(0,8).map(n=>h('li',null,n))),result.count>8?h('p',{class:'hint'},'Ещё '+(result.count-8)):null);
+     error.textContent=result.skipped?'Пропущено неподдерживаемых строк: '+result.skipped:'';
+    }
+    if(!commit)return;
+    if(await saveNow()===false)throw new Error('Сначала сохраните изменения настроек');
+    if(!dialog.open)return;
+    const r=await api('/api/subscriptions/add',{token});
+    adopt(r.settings);renderServers(true);updateStatus();if(dialog.open)dialog.close();toast('Подписка добавлена');
+   }catch(e){token='';error.textContent=e.message;}finally{working=false;controls();}
+  }
+  url.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submit(true);}});
   const dialog=openDialog(h('h2',null,'Добавить подписку'),h('label',{class:'field'},h('span',null,'Ссылка на подписку'),url),h('label',{class:'field'},h('span',null,'Название'),name),h('label',{class:'check'},auto,'Автообновление раз в 6 часов'),h('label',{class:'field'},h('span',null,'Режим подписки'),client),clientHelp(),h('p',{class:'hint'},'Список ссылок, Base64 или Xray JSON. Ссылка может содержать личный ключ — не публикуйте её.'),error,preview,h('div',{class:'row end'},h('button',{class:'btn',onclick:()=>dialog.close()},'Отмена'),load,confirm));url.focus();
  }
  return{add,render,adopt,sync};

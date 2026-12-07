@@ -114,3 +114,36 @@ func TestDirectDNS(t *testing.T) {
 		t.Error("для DoH по IP bootstrap не нужен")
 	}
 }
+
+func TestMixedSubscriptionProbeTargets(t *testing.T) {
+	s := DefaultSettings()
+	s.Servers = []Server{{ID: "active", Security: "tls", UUID: "d39351d5-2ec2-4ac7-aab4-8ca53a5816fc", Type: "vless", Host: "example.org", Port: 443}, {ID: "sub-xhttp", Type: "vless", Transport: "xhttp", Host: "example.org", Port: 443}}
+	skipped := s.Servers[1]
+	env := ConfigEnv{WLServers: []Server{skipped}, ServerProbes: func(tags []string) map[string]int {
+		if len(tags) != 1 || tags[0] != "s-active" {
+			t.Fatalf("probe targets: %v", tags)
+		}
+		return map[string]int{"s-active": 11220, "s-sub-xhttp": 11221, "wl": 11222}
+	}}
+	cfg, err := BuildConfig(s, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(b), "s-sub-xhttp") || strings.Contains(string(b), "probe-wl") || !strings.Contains(string(b), "probe-s-active") {
+		t.Fatal("unexpected subscription probe in config")
+	}
+	if sb := os.Getenv("SINGBOX"); sb != "" {
+		p := filepath.Join(t.TempDir(), "subscription.json")
+		if err := os.WriteFile(p, b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(sb, "check", "-c", p).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+
+}

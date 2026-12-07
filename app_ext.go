@@ -173,30 +173,23 @@ func (a *App) fillEnv(s *Settings, env *ConfigEnv) {
 		}
 	}
 	if env.APIPort > 0 { // в превью конфига и в профиле телефона служебные входы не нужны
-		probes := map[string]int{}
-		tags := []string{}
-		for _, sv := range s.Servers {
-			if (sv.Type == "mieru" || (sv.Type == "naive" && env.ExternalNaive && !sv.UoT)) && env.ExternalPorts[serverTag(sv)] == 0 {
-				continue
-			}
-			if sv.Type == "naive" && env.NoNaive && env.ExternalPorts[serverTag(sv)] == 0 {
-				continue
-			}
-			tags = append(tags, serverTag(sv))
-		}
-		if len(env.WLServers) > 0 {
-			tags = append(tags, "wl")
-		}
-		for _, t := range tags {
-			if p, err := freePort(); err == nil {
-				probes[t] = p
-			}
-		}
-		env.ServerProbes = probes
-		a.probeMu.Lock()
-		a.probes = probes
-		a.probeMu.Unlock()
+		env.ServerProbes = a.allocateServerProbes
 	}
+}
+
+func (a *App) allocateServerProbes(tags []string) map[string]int {
+	probes := map[string]int{}
+	used := map[int]bool{}
+	for _, tag := range tags {
+		if p, err := freePort(); err == nil && !used[p] {
+			probes[tag] = p
+			used[p] = true
+		}
+	}
+	a.probeMu.Lock()
+	a.probes = probes
+	a.probeMu.Unlock()
+	return probes
 }
 
 func (a *App) serverProbes() map[string]int {
