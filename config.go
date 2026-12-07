@@ -90,7 +90,7 @@ type ConfigEnv struct {
 	// WLServers — серверы запасной подписки (группа «wl»).
 	WLServers []Server
 	// ServerProbes — служебные входы для теста скорости: тег сервера или группы → порт.
-	ServerProbes map[string]int
+	ServerProbes func(tags []string) map[string]int
 	// XrayPorts — серверы xHTTP: тег → локальный вход Xray. Без входа сервер пропускается.
 	XrayPorts     map[string]int
 	ExternalPorts map[string]int
@@ -319,8 +319,24 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 			"stack":          "mixed",
 		}}, inbounds...)
 	}
-	for tag, port := range env.ServerProbes {
-		inbounds = append(inbounds, M{"type": "mixed", "tag": "probe-" + tag, "listen": "127.0.0.1", "listen_port": port})
+	// Only probe destinations actually emitted above. A mixed subscription may
+	// contain xHTTP servers whose local Xray bridge could not be started.
+	var probeTags []string
+	var probePorts map[string]int
+	if env.ServerProbes != nil {
+		for _, tag := range serverTags {
+			probeTags = append(probeTags, tag.(string))
+		}
+		if len(wlTags) > 0 {
+			probeTags = append(probeTags, "wl")
+		}
+		sort.Strings(probeTags)
+		probePorts = env.ServerProbes(probeTags)
+		for _, tag := range probeTags {
+			if port := probePorts[tag]; port > 0 {
+				inbounds = append(inbounds, M{"type": "mixed", "tag": "probe-" + tag, "listen": "127.0.0.1", "listen_port": port})
+			}
+		}
 	}
 	if s.Share.Enabled {
 		in := M{"type": "mixed", "tag": "lan-in", "listen": "0.0.0.0", "listen_port": s.Share.Port}
@@ -345,13 +361,10 @@ func BuildConfig(s *Settings, env ConfigEnv) (M, error) {
 			M{"inbound": []any{"lan-in"}, "action": "resolve"},
 			M{"inbound": []any{"lan-in"}, "ip_cidr": []any{"127.0.0.0/8", "0.0.0.0/8", "::1/128", "::/128"}, "action": "reject"})
 	}
-	probeTags := make([]string, 0, len(env.ServerProbes))
-	for tag := range env.ServerProbes {
-		probeTags = append(probeTags, tag)
-	}
-	sort.Strings(probeTags)
 	for _, tag := range probeTags {
-		rules = append(rules, M{"inbound": []any{"probe-" + tag}, "outbound": tag})
+		if probePorts[tag] > 0 {
+			rules = append(rules, M{"inbound": []any{"probe-" + tag}, "outbound": tag})
+		}
 	}
 	if env.ProbeDirectPort > 0 && env.ProbeProxyPort > 0 {
 		rules = append(rules,

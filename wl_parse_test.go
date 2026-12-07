@@ -98,7 +98,7 @@ func TestConfigAllFeatures(t *testing.T) {
 			for i, sv := range own {
 				probes[serverTag(sv)] = 9310 + i
 			}
-			cfg, err := BuildConfig(s, ConfigEnv{APIPort: 9090, Secret: "x", CachePath: "c.db", WLServers: wl[:20], ServerProbes: probes})
+			cfg, err := BuildConfig(s, ConfigEnv{APIPort: 9090, Secret: "x", CachePath: "c.db", WLServers: wl[:20], ServerProbes: func([]string) map[string]int { return probes }})
 			if err != nil {
 				t.Fatal(err)
 			}
