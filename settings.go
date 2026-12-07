@@ -367,6 +367,7 @@ func DefaultSettings() *Settings {
 // externalLinks — адреса, которые интерфейс может открыть в браузере (POST /api/open).
 var externalLinks = map[string]string{
 	"feedback": "https://t.me/mixazvv",
+	"fornex":   "https://ru.fornex.com/help/change_ip/",
 	"releases": "https://github.com/" + appRepo + "/releases/latest",
 }
 

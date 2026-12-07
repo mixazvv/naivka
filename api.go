@@ -422,8 +422,7 @@ func (a *App) routes() http.Handler {
 		if !a.tgws.Running() {
 			return nil, errors.New("Сначала включите tg-ws-proxy")
 		}
-		openURL(tgLink(a.settingsCopy()))
-		return nil, nil
+		return nil, openURL(tgLink(a.settingsCopy()))
 	})
 	// Внешние ссылки открываются в браузере, а не в окне Naivka. Только из списка: страница не может
 	// попросить открыть произвольный адрес или программу.
@@ -438,8 +437,7 @@ func (a *App) routes() http.Handler {
 		if !ok {
 			return nil, errors.New("неизвестная ссылка")
 		}
-		openURL(u)
-		return nil, nil
+		return nil, openURL(u)
 	})
 	api("POST", "/api/core/download", func(*http.Request) (any, error) { return nil, a.core.StartDownload() })
 	api("POST", "/api/elevate", func(*http.Request) (any, error) {

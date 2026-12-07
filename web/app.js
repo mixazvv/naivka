@@ -4472,7 +4472,7 @@ function restoreBackup() {
 // Обратная связь — в Telegram автора. Ссылку открывает Naivka в браузере (в своём окне её открывать нельзя).
 async function openFeedback() {
   try { await api('/api/open', { link: 'feedback' }); toast('Открываю Telegram @mixazvv'); }
-  catch (_) { window.open('https://t.me/mixazvv', '_blank', 'noopener'); }
+  catch (e) { toast(e.message, true); }
 }
 
 const VIEWS = { overview: () => h('div'), own: viewOwn, servers: viewServers, rules: viewRules, bypass: viewBypass, diag: viewDiag, settings: viewSettings };
@@ -5263,7 +5263,7 @@ function selfBox() {
           finally { e.target.disabled = false; refreshAppUpdate(); }
         } }, 'Проверить обновления'),
       h('button',{class:'btn',disabled:!!u?.busy,onclick:versionDialog},'Выбрать версию / откат'),
-      h('button', { class: 'btn', onclick: () => api('/api/open', { link: 'releases' }).catch(() => {}) }, 'Что нового')));
+      h('button', { class: 'btn', onclick: () => api('/api/open', { link: 'releases' }).catch(e => toast(e.message, true)) }, 'Что нового')));
 }
 
 async function versionDialog(){
@@ -5303,12 +5303,12 @@ function appUpdateNotice() {
   if (u.error) {
     return notice('error', h('span', null, h('b', null, 'Не удалось обновить. '), u.error.charAt(0).toUpperCase() + u.error.slice(1)),
       h('div', { class: 'row', style: 'flex-wrap:nowrap' },
-        h('button', { class: 'btn small', onclick: () => api('/api/open', { link: 'releases' }).catch(() => {}) }, 'Скачать вручную'),
+        h('button', { class: 'btn small', onclick: () => api('/api/open', { link: 'releases' }).catch(e => toast(e.message, true)) }, 'Скачать вручную'),
         h('button', { class: 'btn small primary', onclick: installAppUpdate }, 'Повторить')));
   }
   return notice('info', h('span', null, h('b', null, `Вышла Naivka ${u.latest}. `), `У вас ${u.installed}. Настройки и серверы сохранятся.`),
     h('div', { class: 'row', style: 'flex-wrap:nowrap' },
-      h('button', { class: 'btn small', onclick: () => api('/api/open', { link: 'releases' }).catch(() => {}) }, 'Что нового'),
+      h('button', { class: 'btn small', onclick: () => api('/api/open', { link: 'releases' }).catch(e => toast(e.message, true)) }, 'Что нового'),
       h('button', { class: 'btn small primary', onclick: installAppUpdate }, 'Обновить')));
 }
 

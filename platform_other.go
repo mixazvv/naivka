@@ -37,7 +37,7 @@ func setAutostart(enable, elevated bool) error {
 	return nil
 }
 
-func openURL(u string) { fmt.Println("Откройте:", u) }
+func openURL(u string) error { fmt.Println("Откройте:", u); return nil }
 
 func allowLANPort(int, string) error { return fmt.Errorf("только в Windows") }
 
