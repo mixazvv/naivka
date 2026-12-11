@@ -46,6 +46,10 @@ func TestLogoColors(t *testing.T) {
 		t.Fatalf("ink on navy = %s", got)
 	}
 	s := DefaultSettings()
+	if c := defaultLogoColors(s); c.Bg != "#FFAD74" || !c.valid() {
+		t.Fatalf("Pereval logo: %+v", c)
+	}
+	s.Theme = "dark"
 	if c := defaultLogoColors(s); c.Bg != "#B6E35A" || !c.valid() {
 		t.Fatalf("default %+v", c)
 	}

@@ -285,7 +285,7 @@ type Settings struct {
 	SleepReconnect  bool             `json:"sleepReconnect"` // отключаться перед сном, подключаться после пробуждения
 	Notify          bool             `json:"notify"`
 	AutoStart       bool             `json:"autoStart"`
-	Theme           string           `json:"theme"`             // dark | atlas | gold («Никогда не проси об этом») | blocks («Пиксели») | custom («Своя»)
+	Theme           string           `json:"theme"`             // pereval | dark | atlas | gold («Никогда не проси об этом») | blocks («Пиксели») | custom («Своя»)
 	Custom          CustomTheme      `json:"custom"`            // цвета и шрифт темы «Своя»
 	Mascot          bool             `json:"mascot"`            // талисман внизу меню
 	PetTaskbar      bool             `json:"petTaskbar"`        // котёнок живёт на панели задач Windows, а не в меню
@@ -293,6 +293,7 @@ type Settings struct {
 	PetSpot         []float64        `json:"petSpot,omitempty"` // куда перенесли талисман: доли ширины и высоты окна; пусто — внизу меню
 	Achievements    bool             `json:"achievements"`      // достижения
 	Achv            map[string]int64 `json:"achv"`              // открытые достижения: id → когда (unix)
+	PerevalAccent   string           `json:"perevalAccent"`     // отдельный акцент темы «Перевал»
 	Accent          string           `json:"accent"`            // акцентный цвет, #RRGGBB
 	Oled            bool             `json:"oled"`              // тёмная тема на чистом чёрном
 	Wall            WallSettings     `json:"wall"`              // свой фон окна (фото или видео)
@@ -345,13 +346,14 @@ func DefaultSettings() *Settings {
 		Failover:        true,
 		SleepReconnect:  true,
 		Notify:          true,
-		Theme:           "dark",
+		Theme:           "pereval",
 		Custom:          customDefault,
 		Mascot:          false, // котёнок — по желанию: включается в «Настройках» → «Внешний вид»
 		Achievements:    true,
 		Achv:            map[string]int64{},
 		Wall:            WallSettings{Dim: 55, Blur: 0, React: true, Fit: "cover", Scale: 100},
 		Accent:          accentDefault,
+		PerevalAccent:   perevalDefault,
 		TrayMini:        true,
 		OwnServer:       true,
 		Lang:            "ru",
@@ -374,6 +376,7 @@ var externalLinks = map[string]string{
 // accents — акцентные цвета интерфейса (сами цвета — в web/app.css).
 // Акцент — любой цвет #RRGGBB (остальные цвета интерфейса выводятся из него в web/app.js).
 // Названия готовых цветов из прошлых версий переводятся в HEX, неизвестные — в цвет по умолчанию.
+const perevalDefault = "#FFAD74"
 const accentDefault = "#B6E35A"
 
 var accentNames = map[string]string{"lime": "#B6E35A", "coral": "#FF9A6E", "rose": "#F58FC0"}
@@ -583,6 +586,7 @@ func (s *Settings) fingerprint() string {
 	c.AutoConnect = false
 	c.ExitWithWindow = false
 	c.Window = nil
+	c.PerevalAccent = ""
 	c.Theme, c.Accent, c.Oled, c.TrayMini, c.NativeFrame, c.OwnServer, c.Lang, c.Nav = "", "", false, false, false, false, "", ""
 	c.PetMemory = PetMemory{}
 	c.Layout = HomeLayout{}
@@ -715,11 +719,15 @@ func (s *Settings) normalize() {
 	}
 	// Светлой темы и темы «как в Windows» больше нет: остаётся тёмная.
 	switch s.Theme {
-	case "dark", "atlas", "gold", "blocks", "custom":
+	case "dark", "pereval", "atlas", "gold", "blocks", "custom":
 	default:
 		s.Theme = "dark"
 	}
 	s.Accent = normalizeAccent(s.Accent)
+	s.PerevalAccent = strings.ToUpper(strings.TrimSpace(s.PerevalAccent))
+	if !accentHex.MatchString(s.PerevalAccent) {
+		s.PerevalAccent = perevalDefault
+	}
 	s.Custom.normalize()
 	s.Achv = normalizeAchv(s.Achv)
 	if len(s.PetSpot) != 2 || !(s.PetSpot[0] >= 0 && s.PetSpot[0] <= 1 && s.PetSpot[1] >= 0 && s.PetSpot[1] <= 1) {

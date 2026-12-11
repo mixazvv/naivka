@@ -201,16 +201,17 @@ function applyTheme() {
   const gold = !!S && S.theme === 'gold';
   const blocks = !!S && S.theme === 'blocks';
   const root = document.documentElement;
+  root.toggleAttribute('data-pereval', S?.theme === 'pereval');
   root.toggleAttribute('data-atlas', S?.theme === 'atlas');
   root.dataset.theme = 'dark';
   root.dataset.nav = S && S.nav === 'wheel' ? 'wheel' : 'list';
   if (gold || blocks) root.dataset.skin = gold ? 'gold' : 'blocks'; else delete root.dataset.skin;
-  applyAccent(S && S.accent);
+  applyAccent(S?.theme === 'pereval' ? S.perevalAccent : S?.accent);
   const custom = !!S && S.theme === 'custom';
   applyCustom(custom ? S.custom : null);
-  if (S && S.oled && S.theme !== 'atlas' && !root.dataset.skin && !custom) root.dataset.oled = ''; else delete root.dataset.oled;
+  if (S && S.oled && S.theme !== 'atlas' && S.theme !== 'pereval' && !root.dataset.skin && !custom) root.dataset.oled = ''; else delete root.dataset.oled;
   // Сплошной фон: в OLED, тематических стилях и своей теме полупрозрачный Mica не нужен.
-  if (S?.theme === 'atlas' || root.dataset.skin || root.dataset.oled !== undefined || custom) root.dataset.solid = ''; else delete root.dataset.solid;
+  if (S?.theme === 'pereval' || S?.theme === 'atlas' || root.dataset.skin || root.dataset.oled !== undefined || custom) root.dataset.solid = ''; else delete root.dataset.solid;
   if (root.dataset.skin === 'blocks' && root.dataset.prevSkin !== 'blocks' && $('#main') && $('#main').firstChild) setTimeout(() => chunkReveal($('#main'), 'var(--fog)'), 30);
   root.dataset.prevSkin = root.dataset.skin || '';
   Wall.apply(S, TOKEN);
@@ -219,6 +220,7 @@ function applyTheme() {
 
 // ---------- акцентный цвет в HEX ----------
 // Цвет считается в OKLab: так светлота и различимость близки к тому, как их видит глаз.
+const PEREVAL_DEFAULT = '#FFAD74';
 const ACCENT_DEFAULT = '#B6E35A';
 // Готовые цвета проверены accentNotes: ни один не путается с «напрямую», ошибкой и ожиданием.
 const ACCENT_PRESETS = [['#B6E35A', 'Лайм'], ['#4FD08A', 'Изумруд'], ['#F2E05A', 'Лимон'], ['#FF9A6E', 'Коралл'], ['#F58FC0', 'Роза']];
@@ -277,8 +279,9 @@ function accentVars(hex) {
 
 function applyAccent(v) {
   const root = document.documentElement;
-  const hex = parseHex(v) || ACCENT_DEFAULT;
-  if (root.hasAttribute('data-atlas') || root.dataset.skin || hex === ACCENT_DEFAULT) ACCENT_VARS.forEach(k => root.style.removeProperty(k));
+  const fallback = root.hasAttribute('data-pereval') ? PEREVAL_DEFAULT : ACCENT_DEFAULT;
+  const hex = parseHex(v) || fallback;
+  if (root.hasAttribute('data-atlas') || root.dataset.skin || hex === fallback) ACCENT_VARS.forEach(k => root.style.removeProperty(k));
   else for (const [k, val] of Object.entries(accentVars(hex))) root.style.setProperty(k, val);
   syncLogo();
 }
@@ -3876,14 +3879,14 @@ function buildCoreBox() {
 }
 
 // Темы — плитками с маленьким видом каждой: длинное название не переносится внутри переключателя.
-const THEMES = [['dark', 'Naivka Flow', 'Спокойная, с вашим акцентом'], ['atlas', 'Атлас', 'Бумага, хвоя и цветные маршруты'], ['gold', 'Никогда не проси об этом', 'Чёрный металл, янтарь и геометрия'], ['blocks', 'Пиксели', 'Песочные панели, коралл и крупные пиксели'], ['custom', 'Своя', 'Ваши цвета и шрифт']];
+const THEMES = [['pereval', 'Перевал', 'Горы, канатная дорога и тёплый акцент'], ['dark', 'Naivka Flow', 'Спокойная, с вашим акцентом'], ['atlas', 'Атлас', 'Бумага, хвоя и цветные маршруты'], ['gold', 'Никогда не проси об этом', 'Чёрный металл, янтарь и геометрия'], ['blocks', 'Пиксели', 'Песочные панели, коралл и крупные пиксели'], ['custom', 'Своя', 'Ваши цвета и шрифт']];
 function themeTiles() {
   const box = h('div', { class: 'theme-tiles', role: 'radiogroup', 'aria-label': 'Тема' });
   const paint = () => box.querySelectorAll('.theme-tile').forEach(b => b.setAttribute('aria-checked', b.dataset.theme === (S.theme || 'dark') ? 'true' : 'false'));
   for (const [k, name, sub] of THEMES) {
     const prev = h('span', { class: 'theme-prev', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
     if (k === 'custom') paintCustomPrev(prev);
-    box.append(h('button', { class: 'theme-tile', type: 'button', role: 'radio', 'data-theme': k, onclick: () => { S.theme = k; save(); applyTheme(); paint(); renderCustomEditor(); } },
+    box.append(h('button', { class: 'theme-tile', type: 'button', role: 'radio', 'data-theme': k, onclick: () => { S.theme = k; save(); applyTheme(); paint(); renderCustomEditor(); renderAccentPicker(); } },
       prev,
       h('b', null, name), h('small', null, sub)));
   }
@@ -4039,7 +4042,9 @@ function wallBox() {
 // Акцент: готовые цвета, палитра Windows/Chromium и поле HEX. Пока цвет подбирается, он только
 // показывается; сохраняется — когда выбран.
 function accentPicker() {
-  const cur = () => parseHex(S.accent) || ACCENT_DEFAULT;
+  const key = S.theme === 'pereval' ? 'perevalAccent' : 'accent';
+  const fallback = S.theme === 'pereval' ? PEREVAL_DEFAULT : ACCENT_DEFAULT;
+  const cur = () => parseHex(S[key]) || fallback;
   const notes = h('div', { class: 'accent-notes' });
   const text = h('input', { type: 'text', class: 'hex-input', value: cur(), maxlength: '7', spellcheck: 'false', 'aria-label': 'Цвет в формате HEX', placeholder: '#B6E35A' });
   const wheel = h('input', { type: 'color', class: 'hex-wheel', value: cur().toLowerCase(), 'aria-label': 'Выбрать цвет', title: 'Выбрать цвет' });
@@ -4052,7 +4057,7 @@ function accentPicker() {
     sw.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-checked', b.dataset.hex === hex ? 'true' : 'false'));
     notes.replaceChildren(...accentNotes(hex).map(t => h('p', { class: 'hint warn-text' }, t)));
   };
-  const commit = hex => { S.accent = hex; save(); show(hex); if (S.theme === 'custom') renderCustomEditor(); };
+  const commit = hex => { S[key] = hex; save(); show(hex); if (S.theme === 'custom') renderCustomEditor(); };
   for (const [hex, name] of ACCENT_PRESETS) {
     const b = h('button', { class: 'swatch', type: 'button', role: 'radio', 'data-hex': hex, title: `${name} ${hex}`, 'aria-label': `${name} ${hex}`, onclick: () => commit(hex) });
     b.style.background = hex;
@@ -4071,7 +4076,7 @@ function accentPicker() {
   return h('div', { class: 'accent-box' },
     h('div', { class: 'accent-row' }, h('span', { class: 'hint' }, 'Акцент'), sw,
       h('label', { class: 'hex-field' }, wheel, text),
-      h('button', { class: 'btn small', type: 'button', onclick: () => commit(ACCENT_DEFAULT) }, 'Сбросить')),
+      h('button', { class: 'btn small', type: 'button', onclick: () => commit(fallback) }, 'Сбросить')),
     h('p', { class: 'hint' }, 'Этим цветом показан трафик через сервер.'),
     notes);
 }
