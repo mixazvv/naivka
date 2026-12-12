@@ -18,8 +18,11 @@ const WorkspaceUI=(()=>{
     const help=controls.querySelector('.stage-help');if(help)help.textContent='Проверить соединение';
     controls.replaceChildren(parameters,help);
     const summary=h('div',{id:'homePulse',class:'home-pulse'},
-      h('button',{id:'homeMetrics',class:'btn',onclick:()=>openDiag('now'),'aria-label':'Скорость и сеанс: подробности'},'Скорость и сеанс'),
-      h('button',{id:'homeAddress',class:'btn',onclick:address},'Как меня видят сайты'),
+      h('button',{id:'homeMetrics',class:'btn',onclick:()=>openDiag('now'),'aria-label':'Скорость и сеанс: подробности'},
+        h('span',{class:'metric-off'},'Скорость и сеанс'),
+        ['download','upload','clock','route'].map(name =>
+          h('span',{class:'metric-part metric-'+name,hidden:true},svgIcon(name),h('span')))),
+      h('button',{id:'homeAddress',class:'btn',onclick:address},svgIcon('globe'),h('span',null,'Как меня видят сайты')),
       h('button',{class:'btn',id:'diagramExpand','aria-controls':'lanesCard',onclick:()=>{prefs().expanded=!prefs().expanded;save();apply();renderLanes();}},'Развернуть схему'),
       h('button',{class:'btn',onclick:()=>{prefs().home='full';save();apply();renderLanes();}},'Полный вид'));
     root.insertBefore(summary,root.querySelector('#lanesCard'));
@@ -37,9 +40,25 @@ const WorkspaceUI=(()=>{
   }
   function pulse(on,sp,t){
     const metrics=document.querySelector('#homeMetrics'),a=document.querySelector('#homeAddress');
-    if(metrics)metrics.textContent=on?`↓ ${fmtSpeed(sp.pd+sp.dd+sp.zd+sp.td)} · ↑ ${fmtSpeed(sp.pu+sp.du+sp.zu+sp.tu)} · ${fmtDur(Date.now()/1000-sessionStart())} · ${zapretOnly()?'zapret '+fmtBytes((t[4]||0)+(t[5]||0)):'через сервер '+fmtBytes((t[0]||0)+(t[1]||0))}`:'Скорость и сеанс · не подключено';
+    if (metrics) {
+      const idle = metrics.querySelector('.metric-off');
+      idle.hidden = !!on;
+      if (!on) idle.textContent = 'Скорость и сеанс · не подключено';
+      const values = on && [
+        fmtSpeed(sp.pd + sp.dd + sp.zd + sp.td),
+        fmtSpeed(sp.pu + sp.du + sp.zu + sp.tu),
+        fmtDur(Date.now() / 1000 - sessionStart()),
+        zapretOnly() ? 'zapret ' + fmtBytes((t[4] || 0) + (t[5] || 0))
+          : 'через сервер ' + fmtBytes((t[0] || 0) + (t[1] || 0))
+      ];
+      metrics.querySelectorAll('.metric-part').forEach((part, i) => {
+        part.hidden = !on;
+        const value = on ? values[i] : '';
+        if (part.lastChild.textContent !== value) part.lastChild.textContent = value;
+      });
+    }
     const data=ip.data,g=data?.running?data.proxy?.info:data?.direct?.info;
-    if(a)a.textContent=!S.showIp?'Проверка IP выключена':g?'IP последней проверки: '+(g.country||g.countryCode||'адрес определён'):'Как меня видят сайты';
+    if(a)a.querySelector('span').textContent=!S.showIp?'Проверка IP выключена':g?'IP последней проверки: '+(g.country||g.countryCode||'адрес определён'):'Как меня видят сайты';
   }
   function address(){
     const out=h('div');const d=openDialog(h('h2',null,'Как меня видят сайты'),out,h('div',{class:'row end'},h('button',{class:'btn',onclick:()=>d.close()},'Закрыть')));

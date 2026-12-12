@@ -3,18 +3,21 @@
 :root:not([data-skin]):not([data-custom]) .stage-inner{background:radial-gradient(ellipse at 35% 45%,#b6e35a06,transparent 65%)}
 :root:not([data-skin]) .branches .br-node.route-node,:root:not([data-skin]) .branches .br-node.side,:root:not([data-skin]) .branches .br-node.end{transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:9px;min-width:124px;max-width:174px;min-height:52px;padding:10px 13px;border:1px solid var(--c,var(--line));border-radius:17px;background:var(--raised);box-shadow:inset 0 1px #ffffff18,0 0 12px color-mix(in srgb,var(--c,var(--line)) 15%,transparent);text-align:left;transition:border-color .2s,box-shadow .2s}
 :root:not([data-skin]) .branches .br-node[data-key="direct"]{--c:var(--direct)}
-:root:not([data-skin]) .branches .br-node[data-key="net"]{--c:#a7b6c0;min-width:124px;max-width:140px}
-:root:not([data-skin]):not([data-custom]) .branches .br-node.route-node,:root:not([data-skin]):not([data-custom]) .branches .br-node[data-key="net"]{background:linear-gradient(135deg,#353e43,#242b30)}
-:root:not([data-skin]):not([data-custom]) .branches .br-node[data-key="proxy"]{background:linear-gradient(135deg,#35412d,#252e24)}
-:root:not([data-skin]):not([data-custom]) .branches .br-node[data-key="tg"]{background:linear-gradient(135deg,#3a3447,#292735)}
-:root:not([data-skin]):not([data-custom]) .branches .br-node[data-key="zapret"]{background:linear-gradient(135deg,#413824,#302b22)}
+:root:not([data-skin]) .branches .br-node[data-key="net"]{--c:var(--muted);min-width:124px;max-width:140px}
+/* Keep node colours in sync with the current palette and the route legend. */
+:root:not([data-skin]) .branches .br-node:is(.route-node,.side,.end) {
+  background: var(--raised);
+  background: color-mix(in srgb, var(--c, var(--muted)) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--c, var(--muted)) 62%, var(--line));
+  border-radius: var(--r-md);
+  box-shadow: none;
+}
 :root:not([data-skin]) .branches .br-disc{width:24px;height:26px;min-width:24px;border:0;background:transparent!important;border-radius:0;box-shadow:none!important;overflow:visible}
 :root:not([data-skin]) .branches .br-txt{min-width:0;text-shadow:none;padding:0}.branches .br-node.route-node .br-txt b{max-width:120px;overflow:hidden;text-overflow:ellipsis}
 :root:not([data-skin]) .branches .br-txt small{max-width:125px}.branches button.br-node:hover{filter:brightness(1.1)}
 :root:not([data-skin]) .home-compact .lanes-box{height:340px!important}
 :root:not([data-skin]) .home-compact.diagram-expanded .lanes-box{height:clamp(380px,48vh,540px)!important}
 :root:not([data-skin]) .live-col{background:var(--surface);border:1px solid var(--line);border-radius:17px;box-shadow:inset 0 1px #ffffff07}
-:root:not([data-skin]) .btn.primary.home-connect{border:1px solid color-mix(in srgb,var(--ink) 65%,var(--line));background:linear-gradient(#434d53,#242b30);color:#f0f3f0;box-shadow:inset 0 1px 3px #d7e9f544;border-radius:11px}
 :root:not([data-skin]) .home-pulse{padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:13px}
 :root:not([data-skin]) .home-pulse>.btn{background:transparent;border-radius:9px}
 :root:not([data-skin]) .branches .pop-in .br-disc,:root:not([data-skin]) .branches .pop-in .br-txt{animation:refined-node-in .38s ease-out both;animation-delay:inherit}
@@ -23,3 +26,105 @@
 @media(prefers-reduced-motion:reduce){:root:not([data-skin]) .branches .pop-in .br-disc,:root:not([data-skin]) .branches .pop-in .br-txt{animation:none}}
 
 :root:not([data-skin]) .branches .pop-in .br-disc,:root:not([data-skin]) .branches .pop-in .br-txt{animation-delay:0s}
+
+/* Shared controls inherit their geometry and colour from the selected theme. */
+.home-pulse #homeMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px 15px;
+  font-variant-numeric: tabular-nums;
+}
+.metric-part:not([hidden]) { display: inline-flex; align-items: center; gap: 5px; }
+.metric-part .ico, #homeAddress .ico { color: var(--muted); flex: none; }
+.metric-download .ico { color: var(--tunnel); }
+.metric-upload .ico { color: var(--direct); }
+.home-pulse #diagramExpand { margin-inline-start: auto; }
+:root:not([data-skin]) .home-pulse > .btn { border-radius: var(--r-md); }
+:root:not([data-skin]) .home-pulse > .btn:hover { background: var(--raised); }
+:root:not([data-skin]) .home-pulse > #diagramExpand[aria-expanded="true"] { background: var(--tunnel-soft); }
+:root:not([data-skin]) .home-pulse,
+:root:not([data-skin]) .live-col { border-radius: var(--r-lg); }
+:root:not([data-skin]) .stage-inner .btn.primary.home-connect {
+  background: var(--tunnel);
+  color: var(--on-accent);
+  box-shadow: none;
+}
+:root:not([data-skin]) .stage-inner .btn.primary.home-connect:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--tunnel) 90%, var(--on-accent));
+}
+.server-search-field { position: relative; margin-bottom: 12px; }
+.server-search-field #serverSearch { margin: 0; padding-inline: 38px; }
+.server-search-field > :is(.ico,kbd) {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.server-search-field .ico { left: 12px; }
+.server-search-field kbd {
+  right: 12px;
+  border: 1px solid var(--line);
+  padding: 1px 5px;
+  border-radius: var(--r-md);
+  font: 12px/1.3 monospace;
+}
+.server-search-field:focus-within kbd, #serverSearch:not(:placeholder-shown) + kbd { display: none; }
+.diag-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 18px; }
+.diag-nav .seg { min-width: 0; flex-wrap: wrap; }
+.diag-nav .diag-log { margin-inline-start: auto; }
+.diag-nav .diag-log[aria-pressed="true"] { outline: 2px solid var(--tunnel); outline-offset: 1px; }
+:root .view.diagnostics > .title-row { margin-bottom: 14px; }
+:root .view :is(.server-list,.card,.panel,.settings-workspace,.diag-nav) :focus-visible,
+:root .home-pulse > button:focus-visible { outline: 2px solid var(--direct); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .diag-nav .seg { width: 100%; }
+  .diag-nav .seg button { flex: 1 1 100px; }
+  .diag-nav .diag-log { margin: 0; }
+  .server-search-field kbd { display: none; }
+  .home-pulse #homeMetrics { gap: 6px 10px; }
+}
+
+/* Section structure is shared, but surfaces, contrast and type belong to each theme. */
+.view > h1 + .sub { line-height: 1.55; max-width: 82ch; }
+.view .own-protos { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.view .own-proto {
+  grid-template-columns: minmax(135px, 26%) 1fr;
+  align-items: baseline;
+  padding: 12px 0;
+  gap: 6px 16px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+.view .own-proto + .own-proto { border-top: 1px solid var(--line); }
+.view .own-proto span { line-height: 1.5; }
+.view .rules-card .mode-desc { max-width: 80ch; line-height: 1.5; }
+.view .rules-card #smartBox:not(:empty) { border-top: 1px solid var(--line); padding-top: 8px; }
+.view .addon-head p { line-height: 1.55; }
+.view .addon-status { padding-block: 9px; border-block: 1px solid var(--line); }
+.view .addon-status .k { align-self: flex-start; margin-top: .4em; }
+@media (max-width: 620px) {
+  .view .own-proto { grid-template-columns: minmax(0,1fr); }
+}
+@media (min-width: 761px) {
+  .settings-view .theme-tiles { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+.settings-view .theme-tile { align-content: start; min-width: 0; }
+.settings-view .theme-tile[aria-checked="true"] b::before { content: "✓ "; }
+.settings-view .theme-tile[data-theme="dark"] .theme-prev i:nth-child(3) { background: #b6e35a; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-effects="balanced"],[data-effects="full"]) .drawer .view h1 {
+    animation: section-arrival 180ms ease-out;
+  }
+  :root[data-skin="blocks"]:is([data-effects="balanced"],[data-effects="full"]) .drawer .view h1 {
+    animation-timing-function: steps(3);
+  }
+  :root[data-skin="gold"]:is([data-effects="balanced"],[data-effects="full"]) .drawer .view h1 {
+    animation-name: section-gold;
+  }
+}
+@keyframes section-arrival { from { translate: 0 3px; } to { translate: 0 0; } }
+@keyframes section-gold { from { translate: -5px 0; } to { translate: 0 0; } }

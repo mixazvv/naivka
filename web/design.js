@@ -397,8 +397,7 @@ function pingBars(d) {
   return h('span', { class: 'bars4 ' + cls, 'aria-hidden': 'true' }, ...[1, 2, 3, 4].map(i => h('i', { class: i <= n ? 'on' : '' })));
 }
 
-// ---------- «Пиксели»: плитки с пиксельной рамкой, ступенчатые ветви, мозаичная прогрузка ----------
-function mcRand(seed) { let x = seed; return () => (x = (x * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; }
+// ---------- «Пиксели»: плитки с пиксельной рамкой, ступенчатые ветви ----------
 
 // Растр: фигура обычной темы (те же кривые и круги, та же геометрия), закрашенная клетками сетки G.
 function pxCellsPath(cells, G) {
@@ -456,24 +455,4 @@ function pxPowerParts() {
     ...ring.sort((p, q) => p[2] - q[2]).map((c, i, arr) => s('rect', { x: c[0] * G, y: c[1] * G, width: G, height: G, class: 'pw-px-ring', style: `--i:${Math.round(i / arr.length * 28)}` })),
     s('path', { d: path(pxRingCells(60, 60, -1, 41, G)), class: 'pw-px-core' }),
     s('path', { d: path(icon), class: 'pw-px-icon' }));
-}
-
-// Мозаика: новый экран проступает квадратами в случайном порядке, как прогрузка мира в кубической игре.
-function chunkReveal(el, fog) {
-  if (!el || REDUCE.matches || document.documentElement.dataset.skin !== 'blocks') return;
-  const r = el.getBoundingClientRect();
-  if (r.width < 50 || r.height < 50) return;
-  const size = 32;
-  const cols = Math.ceil(r.width / size), rows = Math.ceil(Math.min(r.height, window.innerHeight) / size);
-  const grid = h('div', { class: 'chunks', 'aria-hidden': 'true' });
-  grid.style.cssText = `left:${r.left}px;top:${r.top}px;width:${cols * size}px;height:${rows * size}px;grid-template-columns:repeat(${cols},${size}px)`;
-  const rnd = mcRand(Date.now() & 0xffff);
-  for (let i = 0; i < cols * rows; i++) {
-    const c = document.createElement('i');
-    // Мозаика: соседние квадраты чуть разной яркости, исчезают в случайном порядке.
-    c.style.cssText = `background:${fog};filter:brightness(${(0.85 + rnd() * 0.9).toFixed(2)});animation-delay:${(rnd() * 0.5).toFixed(2)}s`;
-    grid.append(c);
-  }
-  document.body.append(grid);
-  setTimeout(() => grid.remove(), 1200);
 }

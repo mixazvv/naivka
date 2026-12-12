@@ -212,8 +212,6 @@ function applyTheme() {
   if (S && S.oled && S.theme !== 'atlas' && S.theme !== 'pereval' && !root.dataset.skin && !custom) root.dataset.oled = ''; else delete root.dataset.oled;
   // Сплошной фон: в OLED, тематических стилях и своей теме полупрозрачный Mica не нужен.
   if (S?.theme === 'pereval' || S?.theme === 'atlas' || root.dataset.skin || root.dataset.oled !== undefined || custom) root.dataset.solid = ''; else delete root.dataset.solid;
-  if (root.dataset.skin === 'blocks' && root.dataset.prevSkin !== 'blocks' && $('#main') && $('#main').firstChild) setTimeout(() => chunkReveal($('#main'), 'var(--fog)'), 30);
-  root.dataset.prevSkin = root.dataset.skin || '';
   Wall.apply(S, TOKEN);
   if (!themeSent) { themeSent = 'dark'; api('/api/window/theme', { dark: true }).catch(() => { themeSent = ''; }); }
 }
@@ -713,21 +711,6 @@ function navCounts() {
   });
 }
 
-// Заголовок раздела «проступает» из случайных символов (только в теме gold).
-function decodeTitle(el) {
-  if (!el || REDUCE.matches || document.documentElement.dataset.skin !== 'gold') return;
-  const text = el.textContent;
-  const glyphs = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ0123456789#/<>_';
-  const t0 = performance.now(), dur = 520;
-  const step = now => {
-    const k = Math.min(1, (now - t0) / dur);
-    const shown = Math.floor(text.length * k);
-    el.textContent = text.slice(0, shown) + Array.from(text.slice(shown), ch => ch === ' ' ? ' ' : glyphs[Math.random() * glyphs.length | 0]).join('');
-    if (k < 1) requestAnimationFrame(step); else el.textContent = text;
-  };
-  requestAnimationFrame(step);
-}
-
 // DNS для сайтов «напрямую» не зашифрован — значок у строки состояния (не плашка на весь экран).
 const dnsNag = () => S.servers.length && !zapretOnly() && S.routing !== 'global' && !dnsEncrypted(S.dnsDirect) && !sessionStorage.getItem('naivka-dns-ok');
 function dnsDialog() {
@@ -919,9 +902,8 @@ function goNow(v) {
     drawerBody.scrollTop = 0;
     drawer.hidden = false;
     $('#scrim').hidden = false;
-    requestAnimationFrame(() => { drawer.classList.add('open'); setTimeout(() => chunkReveal(drawer, 'var(--bg)'), 30); });
+    requestAnimationFrame(() => drawer.classList.add('open'));
     main.setAttribute('inert', '');
-    decodeTitle(drawerBody.querySelector('h1'));
     if (was === 'overview') setTimeout(() => $('#drawerClose').focus({ preventScroll: true }), 50);
   }
   updateStatus();
@@ -1254,6 +1236,11 @@ const tgOn = () => S.telegram && S.telegram.enabled && AD && AD.telegram && AD.t
 
 // Иконки 24×24, рисуются линией.
 const ICONS = {
+  search: 'M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0M15 15l6 6',
+  plus: 'M5 12h14M12 5v14',
+  clock: 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 7v5l4 2',
+  download: 'M12 4v16M5 13l7 7 7-7',
+  upload: 'M12 20V4M5 11l7-7 7 7',
   pc: 'M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 20h6M12 16v4',
   globe: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18',
   server: 'M5 4h14a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 14h14a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM8 7h.01M8 17h.01',
@@ -2352,10 +2339,18 @@ function viewDiag() {
   const tabs = segmented([['now', 'Сейчас'], ['conns', 'Соединения'], ['traffic', 'Трафик'], ['check', 'Проверить сайт'], ['speed', 'Скорость']],
     () => diagTab, pick, 'Раздел диагностики');
   const logBtn = h('button', { class: 'btn small diag-log', type: 'button', title: 'Журнал Naivka и ядра; там же — «Собрать отчёт»', onclick: () => pick('logs') }, svgIcon('doc'), 'Журнал');
-  const mark = () => { logBtn.setAttribute('aria-pressed', String(diagTab === 'logs')); title.textContent = diagTab === 'achv' ? 'Достижения' : 'Сводка'; };
+  const mark = () => {
+    logBtn.setAttribute('aria-pressed', String(diagTab === 'logs'));
+    tabs.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === diagTab)));
+    title.textContent = diagTab === 'achv' ? 'Достижения' : 'Сводка';
+  };
   render(); mark();
-  return h('div', { class: 'view', style: 'max-width:none' }, h('div', { class: 'title-row' }, title,
-    h('div', { class: 'row' }, tabs, logBtn,h('button',{class:'btn small',onclick:()=>window.NaivkaReliability?.measure()},'Проверить плавность'),h('button',{class:'btn small',onclick:()=>window.NaivkaReliability?.last()},'Последний замер'))), body);
+  return h('div', { class: 'view diagnostics', style: 'max-width:none' },
+    h('div', { class: 'title-row' }, title,
+      h('div', { class: 'row' },
+        h('button', { class: 'btn small', onclick: () => window.NaivkaReliability?.measure() }, svgIcon('gauge'), 'Проверить плавность'),
+        h('button', { class: 'btn small', onclick: () => window.NaivkaReliability?.last() }, svgIcon('clock'), 'Последний замер'))),
+    h('div', { class: 'diag-nav' }, tabs, logBtn), body);
 }
 
 function viewCheck() {
@@ -2540,9 +2535,11 @@ function viewServers() {
   return h('div', { class: 'view', onkeydown:e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();$('#serverSearch')?.focus();}} },
     h('div', { class: 'title-row' }, h('h1', null, 'Серверы'),
       h('div', { class: 'row' },
-        h('button', { class: 'btn', id: 'testAll', onclick: () => testServers(''), title: 'Проверить пинг всех серверов' }, 'Проверить все'),
-        h('button', { class: 'btn primary', onclick: addConnectionDialog }, 'Добавить'))),
-    h('input',{type:'search',id:'serverSearch',value:window.ServerListUI?.state.query||'',placeholder:'Найти сервер по имени, адресу или протоколу','aria-label':'Поиск серверов','aria-keyshortcuts':'/',title:'Нажмите / для поиска; Esc очищает введённый запрос.',oninput:e=>{if(window.ServerListUI)ServerListUI.state.query=e.target.value;renderServers(true);},onkeydown:e=>{if(e.key==='Escape'&&e.target.value){e.preventDefault();e.stopPropagation();e.target.value='';if(window.ServerListUI)ServerListUI.state.query='';renderServers(true);}}}),
+        h('button', { class: 'btn', id: 'testAll', onclick: () => testServers(''), title: 'Проверить пинг всех серверов' }, svgIcon('gauge'), 'Проверить все'),
+        h('button', { class: 'btn primary', onclick: addConnectionDialog }, svgIcon('plus'), 'Добавить'))),
+    h('div', { class: 'server-search-field' }, svgIcon('search'),
+      h('input',{type:'search',id:'serverSearch',value:window.ServerListUI?.state.query||'',placeholder:'Найти сервер по имени, адресу или протоколу','aria-label':'Поиск серверов','aria-keyshortcuts':'/',title:'Нажмите / для поиска; Esc очищает введённый запрос.',oninput:e=>{if(window.ServerListUI)ServerListUI.state.query=e.target.value;renderServers(true);},onkeydown:e=>{if(e.key==='Escape'&&e.target.value){e.preventDefault();e.stopPropagation();e.target.value='';if(window.ServerListUI)ServerListUI.state.query='';renderServers(true);}}}),
+      h('kbd', { 'aria-hidden': 'true' }, '/')),
     window.ServerListUI?.tools(),
     h('div',{class:'subscription-list',id:'subscriptionList'}),
     h('div', { class: 'scards server-list', id: 'srvList', role: 'radiogroup', 'aria-label': 'Сервер' }),
@@ -3111,12 +3108,12 @@ function installServerDialog(prev) {
 // ---------- свой сервер ----------
 function viewOwn() {
   const can = ST && ST.install;
-  const proto = (name, what) => h('div', { class: 'own-proto' }, h('b', null, name), h('span', null, what));
+  const proto = (name, what) => h('div', { class: 'own-proto', role: 'listitem' }, h('b', null, name), h('span', null, what));
   return h('div', { class: 'view' },
     h('h1', null, 'Свой сервер'),
     h('p', { class: 'sub' }, 'Naivka сама поставит протоколы и панель управления на ваш VPS по SSH (Debian или Ubuntu) и добавит готовые серверы в список.'),
     h('div', { class: 'card own-hero' },
-      h('div', { class: 'own-protos' },
+      h('div', { class: 'own-protos', role: 'list' },
         proto('VLESS Reality', 'основной: маскируется под чужой сайт, ставится всегда'),
         proto('Hysteria2', 'быстрый запасной по UDP'),
         proto('Mieru', 'TCP и UDP без домена, отдельная служба'),
@@ -3481,7 +3478,7 @@ function viewRules() {
       h('div', { id: 'smartBox' })),
 
     section('Свои правила', { id: 'ruleSummary' },
-      h('button', { class: 'btn primary', onclick: () => addRulesDialog('') }, 'Добавить'),
+      h('button', { class: 'btn primary', onclick: () => addRulesDialog('') }, svgIcon('plus'), 'Добавить'),
       h('button', { class: 'btn', onclick: pickProcesses }, 'Выбрать программы'),
       h('details',{class:'secondary-actions'},h('summary',{class:'btn'},'Ещё'),h('div',{class:'row'},
         h('button', { class: 'btn', onclick: importRulesFile }, 'Импорт'),
@@ -4556,7 +4553,6 @@ async function boot() {
   if (view === 'conns' || view === 'logs') { diagTab = view; view = 'diag'; }
   if (!VIEWS[view]) view = 'overview';
   main.replaceChildren(viewOverview());
-  setTimeout(() => chunkReveal(main, 'var(--fog)'), 60);
   const first = view;
   view = 'overview';
   go(first);

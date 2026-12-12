@@ -212,5 +212,15 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.getByRole('button',{name:'Журнал',exact:true}).click();await page.getByRole('button',{name:'Загрузить журнал',exact:true}).click();await page.getByText('Example log: connection timeout',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Порты',exact:true}).click();await page.getByText('443',{exact:true}).waitFor();
   await page.getByRole('dialog').getByRole('button',{name:'Закрыть',exact:true}).click();assert.deepEqual(errors,[]);
+  // The journal used to leave the previously selected tab highlighted.
+  await page.evaluate(() => openDiag('now'));
+  const selectedTab = page.locator('.diag-nav [aria-pressed="true"]');
+  await page.locator('.diag-log').click();
+  assert.equal(await selectedTab.count(), 1);
+  assert(await selectedTab.evaluate(el => el.classList.contains('diag-log')));
+  await page.locator('.diag-nav [data-v="now"]').click();
+  assert.equal(await selectedTab.count(), 1);
+  assert.equal(await selectedTab.getAttribute('data-v'), 'now');
+  assert.deepEqual(errors, []);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());
