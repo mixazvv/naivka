@@ -194,11 +194,48 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.evaluate(()=>installServerDialog());
   await page.getByRole('dialog').getByLabel('Понимаю, что делаю, и это мой сервер').check();
   await page.getByRole('button',{name:'Дальше',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Расширенный',exact:true}).click();
   await page.getByRole('button',{name:'Xray через 3X-UI',exact:true}).click();
   assert(!(await page.getByLabel('Поставить протоколы Naivka',{exact:false}).isChecked()));
   assert(await page.getByText(/Будет установлена только 3X-UI с Xray/).isVisible());
   await page.getByRole('button',{name:'Готовый VPN · sing-box',exact:true}).click();
   assert(await page.getByLabel('Поставить протоколы Naivka',{exact:false}).isChecked());
+  await page.evaluate(()=>{
+    const previous=api;
+    api=async(path,data)=>{
+      if(path==='/api/server/hostkey')return {type:'ssh-ed25519',fingerprint:'SHA256:fixture'};
+      if(path==='/api/server/preflight'){
+        window.checkedVPS=data;
+        return {info:{os:'Debian 12',arch:'amd64'},metrics:{memory_total:2**31,disk_total:2**35,disk_used:2**33},
+          listeners:[{protocol:'tcp',port:443}],checks:[{id:'local_listeners',value:'observed'}]};
+      }
+      if(path==='/api/server/remnawave')return {total:1,users:[{username:'sample-user',status:'ACTIVE'}]};
+      return previous(path,data);
+    };
+  });
+  const wizard=page.getByRole('dialog');
+  await wizard.getByLabel('IP или домен сервера').fill('vps.example.org');
+  await wizard.getByRole('button',{name:'Простой',exact:true}).click();
+  await wizard.getByRole('button',{name:'Проверить ключ сервера'}).click();
+  await wizard.getByLabel(/Отпечаток совпадает/).check();
+  await wizard.getByRole('button',{name:'Проверить VPS'}).click();
+  await wizard.getByText(/Заняты tcp/).waitFor();
+  assert.equal(await page.evaluate(()=>checkedVPS.hy2),false);
+  assert.equal(await page.evaluate(()=>checkedVPS.host),'vps.example.org');
+  const install=wizard.getByRole('button',{name:'Установить',exact:true});
+  assert(await install.isDisabled());
+  await wizard.getByLabel(/Я проверил предупреждения/).check();
+  assert(await install.isEnabled());
+  if(process.env.CONTROL_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CONTROL_SCREENSHOTS,'vps-review.png')});
+  await wizard.evaluate(d=>d.close());
+  await page.evaluate(()=>VPSCenter.panel());
+  await wizard.getByLabel('Адрес панели').fill('https://panel.example.org');
+  await wizard.getByLabel('API-токен').fill('test-token');
+  await wizard.getByRole('button',{name:'Получить список'}).click();
+  await wizard.getByText(/sample-user/).waitFor();
+  await wizard.getByLabel('Адрес панели').fill('https://other.example.org');
+  assert.equal(await wizard.getByLabel('API-токен').inputValue(),'');
+  assert(!await wizard.getByText(/sample-user/).count());
   await page.getByRole('dialog').evaluate(d=>d.close());
   await page.evaluate(()=>{
    window.vpsServiceCalls=[];window.vpsAuthed=false;const previousAPI=api;
@@ -224,6 +261,23 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.getByRole('button',{name:'Журнал',exact:true}).click();await page.getByRole('button',{name:'Загрузить журнал',exact:true}).click();await page.getByText('Example log: connection timeout',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Порты',exact:true}).click();await page.getByText('443',{exact:true}).waitFor();
   await page.getByRole('dialog').getByRole('button',{name:'Закрыть',exact:true}).click();assert.deepEqual(errors,[]);
+  await page.evaluate(()=>VPSCenter.dashboard());
+  await wizard.getByText('CPU 10%',{exact:true}).first().waitFor();
+  assert(!(await wizard.innerText()).includes('vps-fixture-password'));
+  await wizard.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.evaluate(()=>{
+    const saved=api;
+    api=(path,data)=>path==='/api/server/hostkey'?new Promise(resolve=>window.finishKey=resolve):saved(path,data);
+    ownHostDialog();
+  });
+  const address=wizard.getByLabel('IP или домен сервера');
+  await address.fill('first.example.org');
+  await wizard.getByRole('button',{name:'Проверить ключ сервера'}).click();
+  await address.fill('second.example.org');
+  await page.evaluate(()=>finishKey({type:'ssh-ed25519',fingerprint:'SHA256:stale'}));
+  assert.equal(await wizard.getByText(/SHA256:stale/).count(),0);
+  assert(await wizard.getByRole('button',{name:'Добавить',exact:true}).isDisabled());
+  await wizard.getByRole('button',{name:'Отмена',exact:true}).click();
   // The journal used to leave the previously selected tab highlighted.
   await page.evaluate(() => openDiag('now'));
   const selectedTab = page.locator('.diag-nav [aria-pressed="true"]');

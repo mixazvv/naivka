@@ -164,8 +164,10 @@ function vpsDialog(host) {
         return sshAuthDialog(host, c => run(c));
       }
       const history = vpsRemember(host.id, r);
+      globalThis.VPSCenter?.observe(host,r);
       latest=r;paint(); err.textContent = '';
     } catch (e) {
+      if (d.isConnected) globalThis.VPSCenter?.observe(host,null);
       stop();if (d.isConnected) err.textContent = e.message;
       if (creds) throw e;
     } finally { busy = false; go.disabled = false;schedule(); }
@@ -174,4 +176,5 @@ function vpsDialog(host) {
   auto.addEventListener('change',()=>{if(auto.checked)return run();stop();});
   d.addEventListener('close',close);d.addEventListener('cancel',close);
   document.addEventListener('visibilitychange',visibility);
+  return d;
 }

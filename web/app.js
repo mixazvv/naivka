@@ -2964,11 +2964,21 @@ function installServerDialog(prev) {
   const formStep = d => {
     const f = { host: '', port: 22, user: 'root', password: '', key: '', passphrase: '', sni: REALITY_SNI[0], hy2: true, bbr: true, name: '',
       protocols: true, naive: false, domain: '', panel: '', panelAccess: 'tunnel', ...d };
-    let fp = null;
+    let fp = null, generation = 0;
+    const preset = d.preset || 'recommended';
+    const advanced = preset === 'advanced';
+    const selectPreset = value => {
+      if(value===preset)return;
+      formStep(value==='advanced'?{...f,preset:value}:{...f,preset:value,protocols:true,naive:false,mieru:false,
+        hy2:value==='recommended',bbr:value==='recommended',panel:'',panelConfirm:false,panelAccess:'tunnel',sni:REALITY_SNI[0]});
+    };
     const err = h('div', { class: 'err-text' });
     const fpBox = h('div');
-    const installBtn = h('button', { class: 'btn primary', disabled: true, onclick: () => runStep(f, fp) }, 'Установить');
-    const resetFp = () => { fp = null; fpBox.replaceChildren(); installBtn.disabled = true; };
+    const installBtn = h('button', { class: 'btn primary', disabled: true, onclick: () => {
+      if(!fp || installBtn.disabled)return;
+      VPSCenter.review(body,f,fp,()=>formStep(f),()=>runStep(f,fp));
+    } }, 'Проверить VPS');
+    const resetFp = () => { generation++; fp = null; fpBox.replaceChildren(); installBtn.disabled = true; };
     const inp = (key, label, extra = {}) => h('label', { class: 'field' }, h('span', null, label),
       h(extra.area ? 'textarea' : 'input', { type: extra.type || 'text', value: f[key], placeholder: extra.placeholder, spellcheck: 'false', autocomplete: 'off',
         style: extra.area ? 'min-height:90px' : null, oninput: e => { f[key] = e.target.value; if (extra.resets !== false) resetFp(); } }),
@@ -2979,7 +2989,7 @@ function installServerDialog(prev) {
 
     const useKey = h('input', { type: 'checkbox', checked: !!f.key });
     const keyBox = h('div', { hidden: !f.key }, h('div', { class: 'grid2' }, inp('key', 'Закрытый ключ SSH', { area: true, placeholder: '-----BEGIN OPENSSH PRIVATE KEY-----', resets: false }), inp('passphrase', 'Пароль ключа (если есть)', { type: 'password', resets: false })));
-    useKey.addEventListener('change', () => { keyBox.hidden = !useKey.checked; if (!useKey.checked) f.key = ''; });
+    useKey.addEventListener('change', () => { keyBox.hidden = !useKey.checked; if (!useKey.checked) { f.key = f.passphrase = ''; keyBox.querySelectorAll('input,textarea').forEach(el=>el.value=''); } });
 
     // протоколы
     const sniCustom = h('input', { type: 'text', value: REALITY_SNI.includes(f.sni) ? '' : f.sni, placeholder: 'www.example.com', hidden: REALITY_SNI.includes(f.sni), oninput: e => { f.sni = e.target.value.trim(); } });
@@ -3030,9 +3040,13 @@ function installServerDialog(prev) {
         .map(([v, t]) => h('option', { value: v, selected: f.panel === v }, t)));
 
     const check = async () => {
+      resetFp();
+      const request=generation;
+      if(!Number.isInteger(Number(f.port))||Number(f.port)<1||Number(f.port)>65535){err.textContent='Укажите порт SSH от 1 до 65535';return;}
       err.textContent = ''; fpBox.replaceChildren(h('p', { class: 'hint' }, 'Получаю ключ сервера…'));
       try {
-        const r = await api('/api/server/hostkey', { host: f.host, port: parseInt(f.port, 10) || 22 });
+        const r = await api('/api/server/hostkey', { host: f.host, port: Number(f.port) });
+        if(request!==generation)return;
         fp = r.fingerprint;
         const agree = h('input', { type: 'checkbox' });
         agree.addEventListener('change', () => { installBtn.disabled = !agree.checked; });
@@ -3041,7 +3055,7 @@ function installServerDialog(prev) {
           h('code', { class: 'fp' }, fp),
           h('p', { class: 'hint' }, 'Сверьте его с тем, что показывает хостинг, или с выводом команды на сервере (через консоль в панели хостинга): ', h('code', null, `ssh-keygen -lf /etc/ssh/ssh_host_${r.type === 'ssh-ed25519' ? 'ed25519' : r.type.startsWith('ecdsa') ? 'ecdsa' : 'rsa'}_key.pub`), '. Не совпадает — не продолжайте: возможно, вы подключаетесь не к своему серверу.'),
           h('label', { class: 'check' }, agree, h('span', null, h('b', null, 'Отпечаток совпадает — это мой сервер')))));
-      } catch (e) { fpBox.replaceChildren(); err.textContent = e.message; }
+      } catch (e) { if(request!==generation)return; fpBox.replaceChildren(); err.textContent = e.message; }
     };
     const protocolsChoice = box('protocols', 'Поставить протоколы Naivka', 'Снимите, если нужна только панель.', renderProto);
     const methodHelp = h('p', {class:'hint'}, 'Простая установка создаёт готовые ссылки на sing-box. Xray через 3X-UI требует создать вход и ссылки в самой панели.');
@@ -3052,6 +3066,11 @@ function installServerDialog(prev) {
       methodHelp.textContent = xray ? 'Будет установлена только 3X-UI с Xray. После установки создайте VLESS Reality в панели и импортируйте её ссылку. Ранее установленные сервисы и ссылки не мигрируют автоматически.' : 'Будут установлены протоколы Naivka на sing-box с готовыми ссылками. При повторной установке версия ядра сохраняется; рабочая конфигурация резервируется.';
     };
     body.replaceChildren(
+      h('h3',null,'Параметры · Проверка VPS · Установка'),
+      h('div',{class:'row'},[['simple','Простой'],['recommended','Рекомендуемый'],['advanced','Расширенный']].map(([value,label])=>
+        h('button',{class:'btn small'+(preset===value?' primary':''),'aria-pressed':String(value===preset),onclick:()=>selectPreset(value)},label))),
+      h('p',{class:'hint'},advanced?'Выберите протоколы и панель вручную. Переход на готовый набор сбросит эти параметры.':
+        (f.hy2?'VLESS Reality, Hysteria2 и BBR.':'Только VLESS Reality, без изменения BBR.')+' Сайт Reality · '+f.sni),
       h('div', { class: 'grid2' },
         inp('host', 'IP или домен сервера', { placeholder: '203.0.113.10' }),
         inp('port', 'Порт SSH', { type: 'number' }),
@@ -3059,7 +3078,7 @@ function installServerDialog(prev) {
         inp('password', 'Пароль SSH', { type: 'password', hint: 'Не сохраняется.', resets: false })),
       h('label', { class: 'check' }, useKey, h('span', null, h('b', null, 'Вход по ключу SSH'))),
       keyBox,
-      h('h3', { class: 'mt' }, 'Способ установки'),
+      advanced?h('div',null,h('h3', { class: 'mt' }, 'Способ установки'),
       h('div', {class:'row'}, h('button', {class:'btn',type:'button',onclick:()=>useMethod(false)}, 'Готовый VPN · sing-box'), h('button', {class:'btn',type:'button',onclick:()=>useMethod(true)}, 'Xray через 3X-UI')),
       methodHelp,
       h('h3', { class: 'mt' }, 'Протоколы'),
@@ -3068,13 +3087,14 @@ function installServerDialog(prev) {
       h('h3', { class: 'mt' }, 'Веб-панель (необязательно)'),
       h('p', { class: 'hint' }, 'Панель нужна, чтобы раздавать доступ друзьям и ставить лимиты. Для себя одного не нужна.'),
       h('label', { class: 'field' }, panelSel),
-      panelBody,
+      panelBody):inp('name','Название',{placeholder:'Как адрес',resets:false}),
       err, fpBox,
       h('div', { class: 'row mt' },
         h('button', { class: 'btn', onclick: warnStep }, 'Назад'),
         h('span', { class: 'spacer' }),
         h('button', { class: 'btn', onclick: check }, 'Проверить ключ сервера'),
         installBtn));
+    dlg.scrollTop=0;
     renderProto();
     renderPanel();
   };
@@ -3087,10 +3107,11 @@ function installServerDialog(prev) {
     const actions = h('div', { class: 'row end mt' }, close);
     body.replaceChildren(status, log, actions);
     try {
-      await api('/api/server/install', { host: f.host, port: parseInt(f.port, 10) || 22, user: f.user, password: f.password, key: f.key || '', passphrase: f.passphrase,
+      await api('/api/server/install', { host: f.host, port: Number(f.port), user: f.user, password: f.password, key: f.key || '', passphrase: f.passphrase,
         fingerprint: fp, confirm: true, protocols: f.protocols, sni: f.sni, hy2: f.hy2, naive: f.naive, mieru: !!f.mieru, domain: f.domain, bbr: f.bbr, name: f.name,
         panel: f.panel, panelAccess: f.panelAccess, panelConfirm: !!f.panelConfirm });
     } catch (e) {
+      VPSCenter.record(f,'Запуск установки отклонён');
       status.className = 'err-text'; status.textContent = e.message; close.disabled = false;
       actions.prepend(h('button', { class: 'btn', onclick: () => formStep(f) }, 'Изменить параметры'));
       return;
@@ -3103,14 +3124,16 @@ function installServerDialog(prev) {
       log.scrollTop = log.scrollHeight;
       if (v.active) { setTimeout(poll, 1000); return; }
       close.disabled = false;
-      S = await api('/api/settings');
-      renderServers(); refreshServerGeo(true);
+      VPSCenter.record(f,v.error?'Ошибка установки':'Установка завершена');
+      try { S = await api('/api/settings'); renderServers(); renderOwn(); refreshServerGeo(true); }
+      catch (_) { status.textContent=v.error||'Установка завершена. Не удалось обновить список, перезапустите Naivka.';return; }
       if (v.error) { status.className = 'err-text'; status.textContent = v.error; return; }
       status.className = '';
       const parts = [];
       if (v.added && v.added.length) parts.push(`добавлены серверы: ${v.added.join(', ')}`);
       if (v.panel) parts.push(`панель ${PANEL_TITLE[f.panel]} установлена — логин и пароль в разделе «Панели»`);
       status.replaceChildren(h('b', null, 'Готово: '), parts.join('; ') + '.');
+      if(f.protocols)status.append(h('p',{class:'hint'},'Локальная проверка пройдена. Для проверки внешнего доступа подключитесь к добавленному серверу с нужного устройства.'));
       const p = v.panel && (S.panels || []).find(x => x.id === v.panel);
       if (p) actions.prepend(h('button', { class: 'btn primary', onclick: () => openPanel(p) }, 'Открыть панель'));
     };
@@ -3138,9 +3161,11 @@ function viewOwn() {
       h('div', { class: 'row mt' },
         h('button', { class: 'btn primary', disabled: !can, onclick: () => installServerDialog() }, 'Начать установку'),
         h('button', { class: 'btn', disabled: !can, onclick: () => vpsAddressDialog() }, 'Сменить IP вручную'),
+        h('button',{class:'btn',disabled:!can,onclick:()=>VPSCenter.dashboard()},'Обзор VPS'),
+        h('button',{class:'btn',disabled:!can,onclick:()=>VPSCenter.panel()},'Remnawave'),
         h('span', { class: 'hint' }, can ? 'Перед началом Naivka покажет, что именно сделает на сервере, и попросит подтвердить.' : 'Недоступно в этой сборке (Windows 7).'))),
-    h('h2', null, 'Друзья'),
-    h('p', { class: 'sub' }, 'Отдельный вход на ваш сервер для каждого: друга можно приостановить, продлить или убрать, не трогая остальных и себя.'),
+    h('h2', null, 'Серверы и доступы'),
+    h('p', { class: 'sub' }, 'Для каждого человека или устройства можно создать отдельный вход, продлить срок или отозвать доступ.'),
     h('div', { id: 'friendsBox' }),
     h('h2', null, 'Панели'),
     h('div', { id: 'panelsBox' }),
@@ -3172,7 +3197,7 @@ const friendLeft = f => {
 
 function friendsBox() {
   const hosts = S.ownHosts || [];
-  const addOld = h('button', { class: 'btn small', onclick: () => ownHostDialog() }, 'Указать сервер, поставленный раньше');
+  const addOld = h('button', { class: 'btn small', onclick: () => ownHostDialog() }, 'Добавить существующий VPS по SSH');
   if (!hosts.length) return h('div', { class: 'empty' },
     h('p', null, 'Друзей можно завести на сервере, на который протоколы ставила Naivka. Поставьте их кнопкой выше — сервер появится здесь сам.'), addOld);
   return h('div', { class: 'friends' }, hosts.map(hostCard), h('div', { class: 'row mt' }, addOld));
@@ -3182,7 +3207,7 @@ function hostCard(o) {
   const st = FRIENDS[o.id];
   const head = h('div', { class: 'friends-head' },
     h('div', { class: 'grow' }, h('div', { class: 'cell-main' }, o.name || o.host), h('div', { class: 'cell-sub' }, `${o.host} · SSH ${o.sshUser}@${o.sshPort}`)),
-    st && st.list ? h('button', { class: 'btn small primary', onclick: () => inviteDialog(o) }, 'Пригласить друга') : null,
+    st && st.list ? h('button', { class: 'btn small primary', onclick: () => inviteDialog(o) }, 'Создать доступ') : null,
     h('button', { class: 'btn small', onclick: () => vpsManagerDialog(o) }, 'Управление VPS'),
     h('button', { class: 'btn small', onclick: () => vpsAddressDialog(o) }, 'Сменить IP'),
     h('button', { class: 'btn small', disabled: st && st.busy, onclick: () => friendsCall(o, { action: 'list' }) }, st && st.list ? 'Обновить' : 'Открыть список'),
@@ -3192,7 +3217,7 @@ function hostCard(o) {
       S.ownHosts = S.ownHosts.filter(x => x.id !== o.id); save(0);
       if (!await saveNow()) { S.ownHosts = previous; return; }
       api('/api/friends/close', { host: o.id }).catch(() => {});
-      delete FRIENDS[o.id]; renderOwn();
+      globalThis.VPSCenter?.forget(o.id); delete FRIENDS[o.id]; renderOwn();
     } }, btnIcon('close')));
   let body = null;
   if (st && st.busy && !st.list) body = h('p', { class: 'hint' }, 'Подключаюсь к серверу…');
@@ -3224,6 +3249,8 @@ async function friendsCall(o, req, done, creds) {
   try {
     const r = await api('/api/friends', { host: o.id, ...req, ...(creds || {}) });
     if (r.needAuth) { st.busy = false; renderOwn(); return sshAuthDialog(o, c => friendsCall(o, req, done, c)); }
+    const action={add:'Доступ создан',pause:'Доступ приостановлен',resume:'Доступ возобновлён',renew:'Срок изменён',remove:'Доступ удалён'}[req.action];
+    if(action)globalThis.VPSCenter?.record(o,action);
     st.list = r.friends; st.busy = false; renderOwn();
     if (done) toast(done);
     return r.friends;
@@ -3263,20 +3290,24 @@ function daysSelect(def) {
 
 function inviteDialog(o) {
   const name = h('input', { type: 'text', placeholder: 'Например, Петя', maxlength: 40, spellcheck: 'false' });
+  const device=h('select',null,['','Телефон','Компьютер','Планшет','Телевизор'].map(v=>h('option',{value:v},v||'Без метки')));
   const days = daysSelect(30);
   const err = h('div', { class: 'err-text' });
   const go = h('button', { class: 'btn primary' }, 'Создать вход');
-  const d = openDialog(h('h2', null, 'Пригласить друга'),
+  const d = openDialog(h('h2', null, 'Создать доступ'),
     h('p', { class: 'hint' }, `На ${o.name || o.host} появится отдельный вход со своими ключами. Через него идёт трафик друга — по вашему серверу и вашему трафику у хостера.`),
     h('div', { class: 'grid2' },
       h('label', { class: 'field' }, h('span', null, 'Имя'), name),
       h('label', { class: 'field' }, h('span', null, 'Срок'), days, h('small', { class: 'hint' }, 'Когда срок выйдет, сервер сам закроет вход. Продлить можно в любой момент.'))),
+    h('label',{class:'field'},'Устройство',device,h('small',{class:'hint'},'Создайте отдельный вход для каждого устройства, чтобы отзывать их независимо. Метка не ограничивает копирование ключа.')),
     err, h('div', { class: 'row end mt' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Отмена'), go));
   const submit = async () => {
     if (!name.value.trim()) { err.textContent = 'Введите имя'; name.focus(); return; }
+    const label=[name.value.trim(),device.value].filter(Boolean).join(' · ');
+    if([...label].length>40){err.textContent='Сократите имя до 40 символов вместе с меткой';return;}
     err.textContent = ''; go.disabled = true; go.textContent = 'Создаю…';
     const before = new Set(((FRIENDS[o.id] || {}).list || []).map(f => f.id));
-    const list = await friendsCall(o, { action: 'add', name: name.value.trim(), days: parseInt(days.value, 10) });
+    const list = await friendsCall(o, { action: 'add', name: label, days: parseInt(days.value, 10) });
     go.disabled = false; go.textContent = 'Создать вход';
     if (!list) { err.textContent = (FRIENDS[o.id] || {}).err || ''; return; }
     d.close();
@@ -3322,30 +3353,37 @@ function friendLinks(o, f, fresh) {
 // Сервер, поставленный до версии, которая запоминает свои серверы: адрес + подтверждённый ключ.
 function ownHostDialog() {
   const f = { host: '', port: 22, user: 'root', name: '' };
-  let fp = '';
+  let fp = '', generation=0;
   const err = h('div', { class: 'err-text' }), fpBox = h('div');
   const addBtn = h('button', { class: 'btn primary', disabled: true }, 'Добавить');
   const inp = (key, label, type) => h('label', { class: 'field' }, h('span', null, label),
-    h('input', { type: type || 'text', value: f[key], spellcheck: 'false', autocomplete: 'off', oninput: e => { f[key] = e.target.value; if (key !== 'name') { fp = ''; fpBox.replaceChildren(); addBtn.disabled = true; } } }));
+    h('input', { type: type || 'text', value: f[key], spellcheck: 'false', autocomplete: 'off', oninput: e => { f[key] = e.target.value; if (key !== 'name') { generation++; fp = ''; fpBox.replaceChildren(); addBtn.disabled = true; } } }));
   const check = async () => {
+    const request=++generation;
+    fp=''; addBtn.disabled=true; fpBox.replaceChildren();
+    if(!Number.isInteger(Number(f.port))||Number(f.port)<1||Number(f.port)>65535){err.textContent='Укажите порт SSH от 1 до 65535';return;}
     err.textContent = ''; fpBox.replaceChildren(h('p', { class: 'hint' }, 'Получаю ключ сервера…'));
     try {
-      const r = await api('/api/server/hostkey', { host: f.host, port: parseInt(f.port, 10) || 22 });
+      const r = await api('/api/server/hostkey', { host: f.host, port: Number(f.port) });
+      if(request!==generation)return;
       fp = r.fingerprint;
       const agree = h('input', { type: 'checkbox', onchange: e => { addBtn.disabled = !e.target.checked; } });
       fpBox.replaceChildren(h('div', { class: 'card mt' }, h('p', null, 'Отпечаток ключа сервера (', r.type, '):'), h('code', { class: 'fp' }, fp),
-        h('p', { class: 'hint' }, 'Сверьте его с выводом на сервере: ', h('code', null, 'ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub'), '. Не совпадает — не продолжайте.'),
+        h('p', { class: 'hint' }, 'Сверьте его с выводом на сервере: ', h('code', null, `ssh-keygen -lf /etc/ssh/ssh_host_${r.type==='ssh-ed25519'?'ed25519':r.type.startsWith('ecdsa')?'ecdsa':'rsa'}_key.pub`), '. Не совпадает — не продолжайте.'),
         h('label', { class: 'check' }, agree, h('span', null, h('b', null, 'Отпечаток совпадает — это мой сервер')))));
-    } catch (e) { fpBox.replaceChildren(); err.textContent = e.message; }
+    } catch (e) { if(request!==generation)return; fpBox.replaceChildren(); err.textContent = e.message; }
   };
   addBtn.addEventListener('click', async () => {
+    if(!fp||addBtn.disabled)return;
+    const controls=d.querySelectorAll('input,button');
+    controls.forEach(c=>c.disabled=true);
     try {
-      const r = await api('/api/ownhost', { host: f.host, port: parseInt(f.port, 10) || 22, user: f.user, name: f.name, fingerprint: fp });
-      S = r.settings; d.close(); renderOwn(); toast('Сервер добавлен');
-    } catch (e) { err.textContent = e.message; }
+      const r = await api('/api/ownhost', { host: f.host, port: Number(f.port), user: f.user, name: f.name, fingerprint: fp });
+      globalThis.VPSCenter?.record(f,'Сервер добавлен по SSH'); S = r.settings; d.close(); renderOwn(); toast('Сервер добавлен');
+    } catch (e) { controls.forEach(c=>c.disabled=false);err.textContent = e.message; }
   });
-  const d = openDialog(h('h2', null, 'Сервер, поставленный раньше'),
-    h('p', { class: 'hint' }, 'Подойдёт сервер, на который протоколы ставила Naivka (вкладка «Свой сервер»). Пароль SSH здесь не нужен — его спросят при открытии списка друзей.'),
+  const d = openDialog(h('h2', null, 'Добавить существующий VPS'),
+    h('p', { class: 'hint' }, 'Установка не запускается. Для мониторинга нужен доступ по SSH. Управление входами доступно на серверах с установленными протоколами Naivka.'),
     h('div', { class: 'grid2' }, inp('host', 'IP или домен сервера'), inp('port', 'Порт SSH', 'number'), inp('user', 'Пользователь'), inp('name', 'Название (необязательно)')),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: check }, 'Проверить ключ сервера')), fpBox, err,
     h('div', { class: 'row end mt' }, h('button', { class: 'btn', onclick: () => d.close() }, 'Отмена'), addBtn));
