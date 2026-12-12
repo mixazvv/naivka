@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"io"
 	"net/http"
@@ -38,6 +39,11 @@ func (r vpsServiceReq) validate() error {
 	switch r.Action {
 	case "logs":
 		return nil
+	case "core-update", "core-rollback":
+		if r.Service != "sing-box" || !r.Confirm {
+			return errors.New("Подтвердите смену версии sing-box")
+		}
+		return nil
 	case "start", "stop", "restart":
 		if !r.Confirm {
 			return errors.New("Подтвердите действие со службой VPS")
@@ -46,6 +52,9 @@ func (r vpsServiceReq) validate() error {
 	}
 	return errors.New("Неизвестное действие со службой VPS")
 }
+
+//go:embed server/vps-core.sh
+var vpsCoreScript string
 
 // Fixed script, fixed units and operations. No shell command/path comes from the client.
 const vpsServiceScript = `export LC_ALL=C
@@ -103,7 +112,11 @@ func executeVPSService(ctx context.Context, cl *ssh.Client, req vpsServiceReq) (
 		var out vpsOutput
 		session.Stdout = &out
 		session.Stderr = io.Discard
-		session.Stdin = strings.NewReader(vpsServiceScript)
+		script := vpsServiceScript
+		if strings.HasPrefix(req.Action, "core-") {
+			script = vpsCoreScript
+		}
+		session.Stdin = strings.NewReader(script)
 		args := shellQuote(req.Service) + " " + shellQuote(req.Action)
 		err = session.Run("if [ \"$(id -u)\" = 0 ]; then sh -s -- " + args + "; else sudo -n sh -s -- " + args + "; fi")
 		done <- response{out, err}
@@ -113,6 +126,20 @@ func executeVPSService(ctx context.Context, cl *ssh.Client, req vpsServiceReq) (
 		cl.Close()
 		return vpsServiceResult{}, errors.New("Ожидание VPS завершилось. Действие могло выполниться; обновите состояние службы перед повтором")
 	case res := <-done:
+		if strings.HasPrefix(req.Action, "core-") {
+			if res.err != nil {
+				return vpsServiceResult{}, errors.New("Смена версии не подтверждена. Проверьте службу, права, кэш APT и наличие обоих пакетов")
+			}
+			switch strings.TrimSpace(string(res.out.data)) {
+			case "active":
+			case "unchanged":
+				return vpsServiceResult{}, errors.New("В локальном индексе APT нет более новой версии sing-box")
+			case "restored":
+				return vpsServiceResult{}, errors.New("Новая версия не запустилась. Предыдущий пакет восстановлен")
+			default:
+				return vpsServiceResult{}, errors.New("Не удалось подтвердить запуск sing-box. Проверьте службу и резервную копию на VPS")
+			}
+		}
 		if res.err != nil {
 			return vpsServiceResult{}, errors.New("Не удалось выполнить действие: проверьте наличие службы, права root/sudo без пароля и отсутствие установки на VPS")
 		}
@@ -169,7 +196,11 @@ func (a *App) vpsServiceRoutes(api func(method, path string, f apiFunc)) {
 			return nil, err
 		}
 		defer a.friends.release(host.ID, cl)
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		timeout := 30 * time.Second
+		if strings.HasPrefix(req.Action, "core-") {
+			timeout = 4 * time.Minute
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
 		result, err := executeVPSService(ctx, cl, req)
 		if err != nil {

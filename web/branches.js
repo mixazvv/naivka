@@ -278,6 +278,17 @@ const Branches = (() => {
     const curves = {};
     for (const k in br) if (br[k].grow > .5) { const p = geom(k), pts = []; for (let i = 0; i <= 60; i++) pts.push(bez(p, i / 60)); curves[k] = pts; }
     const placed = [], over = { ...untracked };
+    const free = r => r.x >= 4 && r.y >= 4 && r.x + r.w <= W - 4 && r.y + r.h <= H - 4 &&
+      !blocked.some(b => hit(r, b)) && !placed.some(b => hit(r, b));
+    const crosses = (r, except) => {
+      for (const k in curves) {
+        if (k === except) continue;
+        for (const [x, y] of curves[k]) {
+          if (x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) return true;
+        }
+      }
+      return false;
+    };
     const list = [...leaves.values()].sort((a, b) => (b.drop ? 1 : 0) - (a.drop ? 1 : 0) || a.host.localeCompare(b.host));
     for (const lf of list) {
       const w = lf.el.offsetWidth || 110, h = lf.el.offsetHeight || 24, p = geom(lf.b);
@@ -285,21 +296,24 @@ const Branches = (() => {
       let best = null, bestScore = Infinity;
       const ts = []; for (let t = 0.14; t <= 0.88; t += 0.02) ts.push(+t.toFixed(2));
       ts.sort((a, b) => Math.abs(a - lf.pref) - Math.abs(b - lf.pref));
-      outer: for (const t of ts) for (const side of [lf.side, -lf.side]) for (const off of [6, 14, 24]) {
+      outer: for (const t of ts) for (const side of [lf.side, -lf.side]) for (const off of [6, 14, 24, 38, 52]) {
         const base = bez(p, t), n = norm(p, t);
         const cx = base[0] + n[0] * side * (off + h / 2), cy = base[1] + n[1] * side * (off + h / 2);
         const r = { x: cx - w / 2 - 3, y: cy - h / 2 - 3, w: w + 6, h: h + 6 };
-        let score = Math.abs(t - lf.pref) * 10 + (off > 6 ? 1 : 0);
-        if (r.x < 4 || r.y < 4 || r.x + r.w > W - 4 || r.y + r.h > H - 4) score += 100;
-        for (const b of blocked) if (hit(r, b)) score += 80;
-        for (const b of placed) if (hit(r, b)) score += 80;
-        for (const k in curves) for (const q of curves[k]) if (q[0] > r.x && q[0] < r.x + r.w && q[1] > r.y && q[1] < r.y + r.h) { score += k === lf.b ? 6 : 30; break; }
-        if (score < bestScore) { bestScore = score; best = { t, side, cx, cy, r, base }; }
+        const score = Math.abs(t - lf.pref) * 10 + (off - 6) * .06;
+        if (score >= bestScore || !free(r) || crosses(r)) continue;
+        // Keep the stem on its own side of adjacent routes.
+        const stem = { x: Math.min(base[0], cx) - 5, y: Math.min(base[1], cy),
+          w: Math.abs(base[0] - cx) + 10, h: Math.abs(base[1] - cy) };
+        if (crosses(stem, lf.b)) continue;
+        bestScore = score; best = { t, side, cx, cy, r, base };
         if (score < 1.2) break outer;
       }
-      lf.over = bestScore >= 80;
-      if (!lf.over) placed.push(best.r);
-      Object.assign(lf, { t: best.t, side: best.side, pos: [best.cx, best.cy], base: best.base });
+      lf.over = !best;
+      if (best) {
+        placed.push(best.r);
+        Object.assign(lf, { t: best.t, side: best.side, pos: [best.cx, best.cy], base: best.base });
+      }
       delete lf.drop;
       if (lf.over) over[lf.b] = (over[lf.b] || 0) + 1;
     }
@@ -329,9 +343,32 @@ const Branches = (() => {
         badge.title = 'Показать соединения'; badge.setAttribute('aria-label', 'Показать соединения');
         badge.addEventListener('click', () => { if (data.onMore) data.onMore(k); }); box.append(badge);
       }
-      const end = bez(geom(k), .72);
       badge.textContent = '+' + over[k]; badge.style.color = br[k].color;
-      badge.style.left = Math.min(W - 36, end[0] + 12) + 'px'; badge.style.top = end[1] - 12 + 'px';
+      // Try both sides of this route before using a free spot on the line itself.
+      const w = badge.offsetWidth + 6, h = badge.offsetHeight + 6;
+      let spot, fallback;
+      const path = geom(k);
+      search: for (const t of [.72, .62, .38, .82, .28, .18, .9, .5]) {
+        const [x, y] = bez(path, t), [nx, ny] = norm(path, t);
+        for (const distance of [21, -21, 37, -37, 55, -55, 0]) {
+          const r = { x: x + nx * distance - w / 2, y: y + ny * distance - h / 2, w, h };
+          if (!free(r)) continue;
+          fallback ||= r;
+          if (!crosses(r)) { spot = r; break search; }
+        }
+      }
+      spot ||= fallback;
+      if (!spot) {
+        // A very small viewport can leave no room beside the curve.
+        for (let y = 4; y <= H - h - 4 && !spot; y += 8) {
+          for (let x = 4; x <= W - w - 4; x += 8) {
+            if (free({ x, y, w, h })) { spot = { x, y, w, h }; break; }
+          }
+        }
+      }
+      if (!spot) { badge.remove(); continue; }
+      placed.push(spot);
+      badge.style.left = spot.x + 3 + 'px'; badge.style.top = spot.y + 3 + 'px';
     }
   }
   let overflow = {};

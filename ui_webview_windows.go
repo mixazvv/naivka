@@ -110,23 +110,24 @@ type webWindow struct {
 
 // nativeUI — своё окно на WebView2 (движок Edge, встроенный в Windows 10/11), мини-окно и значок в трее.
 type nativeUI struct {
-	a        *App
-	t        *tray
-	main     *webWindow
-	mini     *webWindow
-	pet      *webWindow // котёнок на панели задач
-	petSt    petState
-	petTicks int
-	fallback bool
-	creating bool
-	hinted   bool
-	dark     bool
-	logo     logoColors
-	winIcons [2]uintptr // значки главного окна (большой и маленький)
-	build    uint32     // номер сборки Windows
-	miniH    int        // высота мини-окна в пикселях CSS (её сообщает страница)
-	miniHid  time.Time
-	mu       sync.Mutex
+	a          *App
+	t          *tray
+	main       *webWindow
+	mini       *webWindow
+	pet        *webWindow // котёнок на панели задач
+	petSt      petState
+	petTicks   int
+	fallback   bool
+	creating   bool
+	hinted     bool
+	dark       bool
+	logo       logoColors
+	winIcons   [2]uintptr // значки главного окна (большой и маленький)
+	build      uint32     // номер сборки Windows
+	miniH      int        // высота мини-окна в пикселях CSS (её сообщает страница)
+	miniPinned bool
+	miniHid    time.Time
+	mu         sync.Mutex
 }
 
 func newUI(a *App) uiHost {
@@ -461,9 +462,10 @@ func (u *nativeUI) onMessage(w *webWindow, raw string) {
 		return
 	}
 	var m struct {
-		Cmd  string `json:"cmd"`
-		Edge string `json:"edge"`
-		H    int    `json:"h"`
+		Cmd    string `json:"cmd"`
+		Pinned bool   `json:"pinned"`
+		Edge   string `json:"edge"`
+		H      int    `json:"h"`
 	}
 	if json.Unmarshal([]byte(raw), &m) != nil {
 		return
@@ -471,8 +473,12 @@ func (u *nativeUI) onMessage(w *webWindow, raw string) {
 	switch m.Cmd {
 	case "petout":
 		u.onMainPet(raw)
+	case "pinMini":
+		if w.mini {
+			u.miniPinned = m.Pinned
+		}
 	case "drag":
-		if w.frame {
+		if w.frame || w.mini {
 			startNCDrag(w.hwnd, htCaption)
 		}
 	case "resize":
@@ -730,6 +736,11 @@ func (u *nativeUI) placeMini() {
 	var pt struct{ X, Y int32 }
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
 	at := rect{pt.X, pt.Y, pt.X + 1, pt.Y + 1}
+	keep := u.miniPinned && isVisible(u.mini.hwnd)
+	if keep {
+		ok, _, _ := procGetWindowRect.Call(u.mini.hwnd, uintptr(unsafe.Pointer(&at)))
+		keep = ok != 0
+	}
 	hmon, _, _ := procMonitorFromRect.Call(uintptr(unsafe.Pointer(&at)), monitorNear)
 	mi := monitorInfo{}
 	mi.Size = uint32(unsafe.Sizeof(mi))
@@ -748,6 +759,10 @@ func (u *nativeUI) placeMini() {
 	}
 	if work.T > mi.Monitor.T { // панель задач сверху
 		y = work.T + gap
+	}
+	if keep {
+		x = max(work.L, min(at.L, work.R-width))
+		y = max(work.T, min(at.T, work.B-height))
 	}
 	procSetWindowPos.Call(u.mini.hwnd, ^uintptr(0), uintptr(x), uintptr(y), uintptr(width), uintptr(height), swpShowWindow) // HWND_TOPMOST
 }
@@ -769,8 +784,10 @@ func (u *nativeUI) miniProc(hwnd, msg, wp, lp uintptr) uintptr {
 	if w != nil {
 		switch msg {
 		case wmActivate:
-			if wp&0xFFFF == 0 { // WA_INACTIVE: щёлкнули мимо — прячемся, как всплывающие окна Windows
-				u.hideMini()
+			if wp&0xFFFF == 0 { // WA_INACTIVE
+				if !u.miniPinned {
+					u.hideMini()
+				}
 			} else if w.wv != nil {
 				w.wv.Focus()
 			}

@@ -7,7 +7,7 @@ function vpsManagerDialog(host){
  const copy=h('button',{class:'btn small',onclick:async()=>{try{await navigator.clipboard.writeText(host.host);toast('Адрес скопирован');}catch(_){toast('Не удалось скопировать',true);}}},'Скопировать адрес');
  const changeAddress=h('button',{class:'btn small',onclick:()=>{dialog.close();vpsAddressDialog(host);}},'Сменить IP');
  const exportReport=h('button',{class:'btn small',disabled:true,onclick:()=>download('naivka-vps-info.json',JSON.stringify({host:host.host,sshPort:host.sshPort,report},null,2),'application/json')},'Сохранить отчёт');
- const tabs=h('div',{class:'vps-tabs',role:'group','aria-label':'Управление VPS'},[['overview','Обзор'],['services','Службы'],['ports','Порты'],['logs','Журнал'],['audit','Аудит']].map(([key,label])=>h('button',{class:'btn small','data-tab':key,'aria-pressed':String(tab===key),onclick:()=>{tab=key;paint();}},label)));
+ const tabs=h('div',{class:'vps-tabs',role:'group','aria-label':'Управление VPS'},[['overview','Обзор'],['services','Службы'],['core','Ядро'],['ports','Порты'],['logs','Журнал'],['audit','Аудит']].map(([key,label])=>h('button',{class:'btn small','data-tab':key,'aria-pressed':String(tab===key),onclick:()=>{tab=key;paint();}},label)));
  const dialog=openDialog(h('h2',null,'Управление VPS: '+(host.name||host.host)),h('div',{class:'row'},h('code',null,host.host),h('small',{class:'hint'},'SSH '+(host.sshUser||'root')+' · порт '+(host.sshPort||22)),copy,changeAddress),
   h('p',{class:'hint'},'Вход по SSH с проверкой ключа сервера. Пароль не сохраняется. Получение сведений не меняет настройки VPS; действия со службами подтверждаются отдельно.'),tabs,body,message,
   h('div',{class:'row end mt'},h('button',{class:'btn',onclick:()=>dialog.close()},'Закрыть'),exportReport,refresh));
@@ -26,6 +26,18 @@ function vpsManagerDialog(host){
   }else if(tab==='overview'){
    const labels={os:'Операционная система',kernel:'Ядро Linux',arch:'Архитектура',hostname:'Имя системы',singbox:'Версия sing-box',xray:'Версия Xray',caddy:'Версия Naive Caddy',mieru:'Версия Mieru'};
    body.replaceChildren(h('button',{class:'btn small',onclick:()=>vpsDialog(host)},'Мониторинг с автообновлением'),h('div',{class:'panel'},h('h3',null,'Система и VPN'),h('table',{class:'table'},h('tbody',null,Object.entries(labels).map(([key,label])=>h('tr',null,h('td',null,label),h('td',null,report.info?.[key]||'Не определено')))))),vpsResults(report,VPS_HISTORY.get(host.id)||[],'monitor'));
+  }else if(tab==='core'){
+   body.replaceChildren(h('h3',null,report.info?.singbox||'Версия sing-box неизвестна'),
+    h('p',{class:'hint'},'Для работающего sing-box, установленного Naivka через APT. Используется локальный индекс пакетов VPS. Потребуется доступ к текущему пакету в репозитории.'),
+    h('p',{class:'hint'},'Перед заменой проверяется конфигурация и создаётся копия в /etc/sing-box.backup.*. Откат возвращает предыдущий пакет с текущими настройками. Соединения прервутся.'),
+    h('div',{class:'row'},[['core-update','Обновить sing-box'],['core-rollback','Вернуть предыдущую версию']].map(([op,label])=>
+     h('button',{class:'btn','data-vps-op':op,onclick:async()=>{
+      if(busy||!await ask(label+' на '+(host.name||host.host)+'? VPN временно отключится. Убедитесь, что у вас есть доступ к консоли хостера.'))return;
+      await request('/api/vps/service',{service:'sing-box',action:op,confirm:true},null,()=>{
+       globalThis.VPSCenter?.record(host,label+' · служба активна');
+       VPS_HISTORY.delete(host.id);report=null;toast('Служба активна. Обновите сведения для проверки версии.');
+      });
+     }},label))));
   }else if(tab==='services'){
    const cards=Object.entries(VPS_SERVICE_NAMES).map(([service,label])=>{
     const buttons=['start','restart','stop'].map(op=>h('button',{class:'btn small','data-vps-op':op,disabled:busy,onclick:()=>action(service,op)},({start:'Запустить',restart:'Перезапустить',stop:'Остановить'})[op]));
@@ -46,12 +58,13 @@ function vpsManagerDialog(host){
   }catch(e){if(dialog.isConnected){message.className='err-text';message.textContent=e.message;}if(creds)throw e;}
   finally{busy=false;if(dialog.isConnected)controls();}
  }
- function load(){return request('/api/vps/report',{},null,r=>{report=r;vpsRemember(host.id,r);refresh.textContent='Обновить сведения';});}
+ function load(){return request('/api/vps/report',{},null,r=>{report=r;vpsRemember(host.id,r);globalThis.VPSCenter?.observe(host,r);refresh.textContent='Обновить сведения';});}
  async function action(service,operation){
   if(busy)return;
   if(operation!=='logs'&&!await ask(({start:'Запустить',restart:'Перезапустить',stop:'Остановить'})[operation]+' службу '+VPS_SERVICE_NAMES[service]+' на '+(host.name||host.host)+'? Текущие подключения этой службы могут прерваться.'))return;
   if(!dialog.isConnected)return;
   await request('/api/vps/service',{service,action:operation,confirm:operation!=='logs'},null,r=>{
+   if(operation!=="logs")globalThis.VPSCenter?.record(host,service+" · "+operation+" · "+(VPS_VALUES[r.state]||r.state));
    if(operation==='logs'){if(logService===service)logResult=r;}
    else{
     if(report){report=JSON.parse(JSON.stringify(report));const check=report.checks.find(c=>c.id==='service_'+service);if(check){check.value=r.state;check.level=r.state==='failed'?'warning':'info';}}

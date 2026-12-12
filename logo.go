@@ -65,6 +65,12 @@ func defaultLogoColors(s *Settings) logoColors {
 		return logoColors{Bg: "#2F9E63", Ink: "#FFFFFF"}
 	}
 	bg := normalizeAccent(s.Accent)
+	if s.Theme == "pereval" {
+		bg = s.PerevalAccent
+		if !accentHex.MatchString(bg) {
+			bg = perevalDefault
+		}
+	}
 	return logoColors{Bg: bg, Ink: inkFor(bg)}
 }
 

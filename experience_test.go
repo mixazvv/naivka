@@ -8,7 +8,7 @@ import (
 func TestExperienceDoesNotRestartCore(t *testing.T) {
 	s := DefaultSettings()
 	original := s.fingerprint()
-	s.Experience = ExperienceSettings{Home: "compact", Activity: "services", Expanded: true, Diagram: "tree", Effects: "off", Sound: "retro", Volume: 87, Atmosphere: "night", Density: "compact", PinnedPrograms: []string{"firefox.exe"}}
+	s.Experience = ExperienceSettings{Landscape: "lake", Weather: "snow", Economy: true, Home: "compact", Activity: "services", Expanded: true, Diagram: "tree", Effects: "off", Sound: "retro", Volume: 87, Atmosphere: "night", Density: "compact", PinnedPrograms: []string{"firefox.exe"}}
 	if s.fingerprint() != original {
 		t.Fatal("presentation settings restart core")
 	}
@@ -33,5 +33,21 @@ func TestExperienceNormalization(t *testing.T) {
 	}
 	if DefaultSettings().Experience.Sound != "off" {
 		t.Fatal("sound enabled by default")
+	}
+}
+
+func TestScenePreferences(t *testing.T) {
+	s := DefaultSettings()
+	s.normalize()
+	original := s.fingerprint()
+	s.Experience.Landscape, s.Experience.Weather, s.Experience.Economy = "lake", "rain", true
+	s.normalize()
+	if s.Experience.Landscape != "lake" || s.Experience.Weather != "rain" || !s.Experience.Economy || s.fingerprint() != original {
+		t.Fatal("presentation must persist independently of connection settings")
+	}
+	s.Experience.Landscape, s.Experience.Weather = "unknown", "unknown"
+	s.normalize()
+	if s.Experience.Landscape != "" || s.Experience.Weather != "" {
+		t.Fatal("unknown scenes must use local defaults")
 	}
 }

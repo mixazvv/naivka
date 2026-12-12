@@ -215,7 +215,22 @@ const server = http.createServer(async (req, res) => {
     await p.getByRole('textbox', { name: 'Фон (HEX)', exact: true }).press('Tab'); await p.evaluate(() => saveNow());
     assert.equal(settings.custom.bg, '#17212B');
     await p.getByRole('dialog').getByRole('button', { name: 'Закрыть', exact: true }).click();
-    for (const theme of ['gold', 'blocks', 'custom']) {
+    for (const theme of ['pereval', 'gold', 'blocks', 'custom']) {
+      if (theme === 'pereval') {
+        await category('Внешний вид'); await tab(0);
+        await p.locator('.theme-tile[data-theme="pereval"]').click();
+        await p.evaluate(() => saveNow());
+        assert.equal(settings.theme, 'pereval');
+        assert(await p.evaluate(async () => {
+          const art = new Image();
+          art.src = '/pereval.svg';
+          await art.decode();
+          return document.documentElement.hasAttribute('data-pereval') && art.naturalWidth > 0;
+        }));
+        await p.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await p.locator('.settings-topbar').evaluate(e => getComputedStyle(e, '::before').animationName), 'none');
+        await p.emulateMedia({ reducedMotion: 'no-preference' });
+      }
       if (theme === 'gold') {
         await category('Внешний вид'); await tab(0);
         assert.equal(await p.locator('.theme-tile[data-theme="gold"] b').textContent(), 'Никогда не проси об этом');
@@ -238,7 +253,7 @@ const server = http.createServer(async (req, res) => {
       await p.setViewportSize({ width: 600, height: 480 }); await settle(); await scan(theme + ' small');
       await p.setViewportSize({ width: 1280, height: 900 }); await settle();
       if (theme !== 'custom' && process.env.SETTINGS_SCREENSHOTS) {
-        const name = theme === 'blocks' ? 'pixels' : 'gold';
+        const name = theme === 'blocks' ? 'pixels' : theme;
         await category('Внешний вид'); await tab(0); await p.waitForTimeout(250);
         fs.mkdirSync(process.env.SETTINGS_SCREENSHOTS, { recursive: true });
         await p.screenshot({ path: path.join(process.env.SETTINGS_SCREENSHOTS, `${name}-settings.png`) });
