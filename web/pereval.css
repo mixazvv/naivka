@@ -76,7 +76,7 @@
   background-image: radial-gradient(#ffffff0c .8px, transparent 1px);
   background-size: 16px 16px;
 }
-:root[data-pereval] :is(.br-leaf-body, .route-node, .scard:hover) { background-color: var(--raised); }
+:root[data-pereval] :is(.br-leaf-body, .scard:hover) { background-color: var(--raised); }
 :root[data-pereval] .scard.sel { border-color: var(--tunnel); background: var(--tunnel-soft); }
 :root[data-pereval] :is(dialog, select, option) { background-color: var(--surface); color: var(--ink); }
 :root[data-pereval] :focus-visible { outline: 2px solid var(--direct); outline-offset: 2px; }

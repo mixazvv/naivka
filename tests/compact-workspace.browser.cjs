@@ -33,6 +33,18 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert((await page.locator('#lanesBox').boundingBox()).height>=240,'diagram collapsed to zero height');
    assert((await page.locator('#liveCol .live-row').count())<=5);assert(await page.locator('#liveCol').isVisible());
    if(width>1000){const fill=await page.evaluate(()=>{const main=document.querySelector('#main').getBoundingClientRect(),card=document.querySelector('#lanesCard').getBoundingClientRect(),box=document.querySelector('#lanesBox').getBoundingClientRect();return {gap:main.bottom-card.bottom,inside:card.bottom-box.bottom};});assert(fill.gap<=65,`${theme}/${width}: unused height below diagram: ${fill.gap}`);assert(fill.inside<=85,`${theme}/${width}: unused height inside diagram card: ${fill.inside}`);}
+   if (theme === 'blocks') {
+     // Pixels renders an independent SVG grid, not the canvas with HTML discs.
+     assert(await page.locator('#lanesSvg svg').first().isVisible());
+   } else {
+     const drift = await page.locator('#lanesBox .br-node:not(.comp)').evaluateAll(nodes => nodes.map(node => {
+       const disc = node.querySelector('.br-disc').getBoundingClientRect();
+       const box = node.offsetParent.getBoundingClientRect();
+       return Math.hypot(disc.x + disc.width/2 - box.x - parseFloat(node.style.left),
+         disc.y + disc.height/2 - box.y - parseFloat(node.style.top));
+     }));
+     assert(drift.length && drift.every(d => d < 1), theme + '/' + width + ' node drift: ' + drift);
+   }
    if(process.env.CONTROL_SCREENSHOTS&&[1920,1280,320].includes(width))await page.screenshot({path:path.join(process.env.CONTROL_SCREENSHOTS,`home-${theme}-${width}.png`)});
   }
   await page.evaluate(()=>{ST.running=false;updateStatusNow();});
