@@ -114,6 +114,10 @@ let toastTimer;
 function toast(msg, bad) {
   const t = $('#toast');
   t.textContent = msg;
+  window.Companion?.remember(msg, bad);
+  if (bad && typeof MINI !== 'undefined' && !MINI && !document.querySelector('dialog[open]')) {
+    t.append(h('button',{class:'toast-action',onclick:()=>{t.className='toast'; openDiag('logs');}},'Журнал'));
+  }
   t.className = 'toast show' + (bad ? ' bad' : '');
   if (bad && S && S.mascot === true) Pet.startle();
   clearTimeout(toastTimer);
@@ -492,7 +496,9 @@ async function refreshState() {
 async function refreshProxies() {
   try { PX = await api('/api/proxies'); PXAt = Date.now(); } catch (_) { return; }
   if (PX && PX.running === false) PX = null;
-  window.NaivkaExperience?.observe(ST, PX?.selected === 'auto' ? PX?.autoNow : PX?.selected);
+  const currentTag = PX?.selected === 'auto' ? PX?.autoNow : PX?.selected;
+  window.Companion?.track(ST?.running,currentTag);
+  window.NaivkaExperience?.observe(ST,currentTag);
   updateStatus();
   if (view === 'servers') renderServers();
 }
@@ -575,15 +581,17 @@ async function tick() {
     await refreshState();
     const running = ST && ST.running;
     if (running && Date.now() - PXAt > 3000) await refreshProxies();
+    if (!running) window.Companion?.track(false);
     if (!running && PX) { PX = null; updateStatus(); }
-    if (!document.hidden || tickN % 5 === 0) await refreshStats();
+    const resting = document.hidden && S?.experience?.economy;
+    if (!document.hidden || tickN % (resting ? 15 : 5) === 0) await refreshStats();
     refreshIP(false);
-    if (view === 'diag' && diagTab === 'conns' && running) await refreshConns();
-    if (view === 'diag' && diagTab === 'logs') await refreshLogs();
+    if (!resting && view === 'diag' && diagTab === 'conns' && running) await refreshConns();
+    if (!resting && view === 'diag' && diagTab === 'logs') await refreshLogs();
     if(view==='servers'&&tickN%30===0)SubscriptionsUI.sync();
-    if (view === 'bypass' || tickN % 4 === 0) await refreshAddons();
+    if ((!resting && view === 'bypass') || tickN % (resting ? 12 : 4) === 0) await refreshAddons();
     if (S && S.wl && S.wl.enabled && (view === 'servers' ? tickN % 3 === 0 : tickN % 20 === 2)) { await refreshWL(); if (view === 'servers') renderServers(); }
-    if (view === 'diag' && diagTab === 'speed') await refreshSpeed();
+    if (!resting && view === 'diag' && diagTab === 'speed') await refreshSpeed();
     if ((APPUP && APPUP.busy) || tickN % 600 === 5) await refreshAppUpdate();
   } finally {
     setTimeout(tick, 1000);
@@ -2350,7 +2358,8 @@ function viewDiag() {
       h('div', { class: 'row' },
         h('button', { class: 'btn small', onclick: () => window.NaivkaReliability?.measure() }, svgIcon('gauge'), 'Проверить плавность'),
         h('button', { class: 'btn small', onclick: () => window.NaivkaReliability?.last() }, svgIcon('clock'), 'Последний замер'))),
-    h('div', { class: 'diag-nav' }, tabs, logBtn), body);
+    h('div', { class: 'diag-nav' }, tabs, logBtn,
+      window.Companion && h('button',{class:'btn small',onclick:Companion.history},'Уведомления')), body);
 }
 
 function viewCheck() {
@@ -2535,6 +2544,7 @@ function viewServers() {
   return h('div', { class: 'view', onkeydown:e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.closest('input,textarea,select,[contenteditable="true"]')){e.preventDefault();$('#serverSearch')?.focus();}} },
     h('div', { class: 'title-row' }, h('h1', null, 'Серверы'),
       h('div', { class: 'row' },
+        window.Companion && h('button',{class:'btn',onclick:Companion.map},svgIcon('globe'),'Карта'),
         h('button', { class: 'btn', id: 'testAll', onclick: () => testServers(''), title: 'Проверить пинг всех серверов' }, svgIcon('gauge'), 'Проверить все'),
         h('button', { class: 'btn primary', onclick: addConnectionDialog }, svgIcon('plus'), 'Добавить'))),
     h('div', { class: 'server-search-field' }, svgIcon('search'),
@@ -2620,6 +2630,7 @@ function renderServers(force) {
   const query=($('#serverSearch')?.value||'').trim().toLowerCase();
   if(window.ServerListUI){ServerListUI.state.query=$('#serverSearch')?.value||'';ServerListUI.refresh();}
   const restoreFocus=window.ServerListUI?.captureFocus(list)||(()=>{});
+  const previousSelection=list.querySelector('.scard.sel')?.dataset.id;
   const sig = JSON.stringify([query,window.ServerListUI&&[S.serverSort,ServerListUI.state.favorites,ServerListUI.state.replies,ServerListUI.state.protocol,[...ServerListUI.state.compare]],S.servers, S.selected, S.wl.enabled, nowTag, delays, PX && PX.delays, PX && PX.wlNow, srvGeo,
     STATS && STATS.delays, S.smartSelect, noNaive, xr, externalReady('naive'), externalReady('mieru'), WL && [WL.used, WL.active]]);
   patch('srvList', sig, () => {
@@ -2665,6 +2676,7 @@ function renderServers(force) {
         h('div', { class: 'scard-mid' },
           h('div', { class: 'scard-delay' }, pingBars(d), delayEl(sv.id) || h('span', { class: 'delay cell-sub' }, 'не проверен')),
           nowTag === 's-' + sv.id ? h('span', { class: 'live-tag' }, 'сейчас') : null,
+          hist?.length > 1 && window.Companion ? h('small',{class:'hint'},Companion.quality(hist)) : null,
           h('div', { class: 'scard-spark' }, spark(hist, 130, 26))),
         note ? h('div', { class: 'scard-sub trunc', title: note }, note) : null],
       { drag: !window.ServerListUI||ServerListUI.sortMode()==='manual', off, live: nowTag === 's-' + sv.id }));
@@ -2679,6 +2691,10 @@ function renderServers(force) {
     if (!S.servers.length && !S.wl.enabled) cards.push(h('div', { class: 'empty wide' }, 'Серверов пока нет. Добавьте вручную или вставьте ссылки naive+https://… или vless://…'));
     return cards.length?cards:h('p',{class:'empty'},'Серверы не найдены');
   });
+  const selectedCard=list.querySelector('.scard.sel');
+  if (previousSelection && selectedCard && previousSelection !== selectedCard.dataset.id) {
+    selectedCard.classList.add('selection-changed');
+  }
   restoreFocus();
   patch('wlBox', JSON.stringify([WL, S.wl, S.selected, PX && PX.delays, PX && PX.wlNow, AD && AD.updates && AD.updates.xray]), wlCard);
 }
@@ -4164,7 +4180,7 @@ function viewSettings() {
         action('Своя тема', 'Собственные цвета, шрифт и готовые палитры.', editCustomTheme)),
       page('Фон', wallBox()),
       page('Эффекты и звуки', experienceSettings()),
-      page('Главный экран', h('button', {class:'btn',onclick:()=>HomeLayout.edit()}, 'Настроить экран'), h('p',{class:'hint'},'Порядок, ширина и видимость карточек. Отдельные раскладки для широкого и узкого окна.')),
+      page('Главный экран', window.Companion && h('button',{class:'btn',onclick:Companion.preferences},'Пейзаж и нагрузка'), h('button', {class:'btn',onclick:()=>HomeLayout.edit()}, 'Настроить экран'), h('p',{class:'hint'},'Порядок, ширина и видимость карточек. Отдельные раскладки для широкого и узкого окна.')),
       page('Цвета', h('p', { class: 'hint gold-only' }, 'У этой темы свои цвета.'),
         h('p', { class: 'hint blocks-only' }, 'У этой темы свои цвета.'), accentPicker(),
         h('div', { class: 'oled-check' }, check('oled', 'Чистый чёрный (OLED)', '', applyTheme))),
@@ -5572,7 +5588,7 @@ function viewRepair() {
   const paint=v=>{
     current=v;const active=!!v.operationId&&!terminal.has(v.phase);
     start.disabled=active;cancel.disabled=!active;copy.disabled=!v.operationId;
-    out.replaceChildren(...(v.checks||[]).map(c=>h('p',{class:'hint'},`${labels[c.name]||(/^BACKUP_/.test(c.name)?'Резерв '+c.name.slice(7):c.name)}: ${status[c.status]||'не определено'}`)),
+    out.replaceChildren(h('ol',{class:'check-path'},(v.checks||[]).map(c=>h('li',{class:'hint','data-result':c.status==='OK'?'ok':['UNKNOWN','RUNNING','NONE_OBSERVED','UNCHANGED'].includes(c.status)?'neutral':'review'},`${labels[c.name]||(/^BACKUP_/.test(c.name)?'Резерв '+c.name.slice(7):c.name)}: ${status[c.status]||'не определено'}`))),
       h('p',{class:v.phase==='ROLLBACK_FAILED'?'err-text':''},v.phase==='CANCELLING'?'Останавливаю проверку; при необходимости выполняю безопасный откат…':v.phase==='CANCELLED'?(diagnoses[v.diagnosis]||'Проверка отменена.'):diagnoses[v.diagnosis]||(active?'Проверяем…':'')));
     proposal.replaceChildren();
     if(v.phase==='PLAN_READY'&&v.proposal==='TEMPORARY_FAILOVER'&&(v.candidates||[]).length){

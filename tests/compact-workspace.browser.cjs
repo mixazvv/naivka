@@ -234,5 +234,38 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   assert.equal(await selectedTab.count(), 1);
   assert.equal(await selectedTab.getAttribute('data-v'), 'now');
   assert.deepEqual(errors, []);
+  await page.evaluate(() => {
+    S.servers = [{id:'a',name:'NL',type:'trojan',host:'a.invalid',port:443},
+      {id:'b',name:'Unlocated',type:'trojan',host:'b.invalid',port:443}];
+    S.showIp = true;
+    srvGeo = {a:{info:{countryCode:'NL'}}};
+    STATS.delays = {a:[{ms:30},{ms:0},{ms:40}]};
+    Companion.track(true,'s-a');
+    Companion.track(true,'s-a');
+    Companion.map();
+  });
+  assert.equal(await page.locator('.fleet-pin').count(),1);
+  assert.equal(await page.locator('dialog[open] option').count(),2);
+  await page.locator('.fleet-pin').click();
+  await page.locator('.fleet-entry').click();
+  assert.equal(await page.locator('.server-trend details p').count(),1);
+  assert.match(await page.locator('.server-trend').innerText(),/2 из 3.*35 мс/);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    S.experience.effects='balanced';
+    Companion.preferences();
+  });
+  const scene=page.locator('dialog[open]');
+  await scene.locator('select').first().selectOption('lake');
+  await scene.locator('select').last().selectOption('rain');
+  await scene.locator('input').check();
+  assert.deepEqual(await page.evaluate(()=>[S.experience.landscape,S.experience.weather,NaivkaExperience.motion.matches]),['lake','rain',true]);
+  await scene.locator('input').uncheck();
+  assert.equal(await page.evaluate(()=>NaivkaExperience.level),'balanced');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{toast('https://private.invalid/key',true);Companion.history()});
+  assert(!(await page.locator('.notice-history').textContent()).includes('private.invalid'));
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

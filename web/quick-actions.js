@@ -45,7 +45,16 @@ window.QuickActions=(()=>{
   const updateFacts=()=>{
    const group=process?procList().find(x=>baseExe(x.exe)===baseExe(item.exe)):siteGroups().find(x=>x.key===item.key);
    const routes=Object.keys(group?.routes||{}).map(x=>ROUTE_SAY[x]||x);
-   facts.replaceChildren(h('p',null,'Скорость: '+(ST?.running?fmtSpeed(group?.speed||0):'нет подключения')),h('p',null,'За сеанс: '+fmtBytes(group?.total||0)),h('p',null,'Текущий путь: '+(ST?.running&&routes.length?routes.join(', '):'нет активного трафика')));
+   const values = [
+     'Скорость: '+(ST?.running ? (group ? fmtSpeed(group.speed||0) : 'нет данных') : 'нет подключения'),
+     'За сеанс: '+(group ? fmtBytes(group.total||0) : 'нет данных'),
+     'Текущий путь: '+(ST?.running&&routes.length?routes.join(', '):'нет активного трафика')
+   ];
+   const signature=JSON.stringify(values);
+   if(facts.dataset.snapshot!==signature){
+     facts.dataset.snapshot=signature;
+     facts.replaceChildren(...values.map(v=>h('p',null,v)));
+   }
   };
   const load=async()=>{
    if(loading)return;loading=true;refresh.disabled=true;updateFacts();connections.replaceChildren(h('p',{class:'hint'},'Загружаю соединения…'));
@@ -67,7 +76,10 @@ window.QuickActions=(()=>{
    }},label);buttons.push(button);
   }
   const dlg=openDialog(h('h2',null,item.label||item.exe||item.key),h('p',{class:'hint'},process?'Правило действует на всю программу.':'Правило действует на все адреса этого сервиса.'),facts,process?window.InterfacePolish?.pinButton(item.exe):null,h('h3',null,'Куда направлять'),h('div',{class:'row'},...buttons),h('p',{class:'hint'},'Кнопка с отметкой показывает сохранённое правило. Список соединений — снимок на момент обновления; существующие соединения могут сохранять прежний путь.'),error,h('details',null,h('summary',null,'Соединения'),connections),h('div',{class:'row end mt'},refresh,h('button',{class:'btn',onclick:()=>dlg.close()},'Закрыть')));
-  dlg.classList.add('quick-route-dialog');dlg.addEventListener('close',()=>{if(anchor?.isConnected)anchor.focus({preventScroll:true});},{once:true});load();
+  dlg.classList.add('quick-route-dialog');
+  // Refresh only the visible facts from the application's current snapshot.
+  const ticker=setInterval(()=>{if(!document.hidden && dlg.open && !S?.experience?.economy)updateFacts();},2000);
+  dlg.addEventListener('close',()=>{clearInterval(ticker);if(anchor?.isConnected)anchor.focus({preventScroll:true});},{once:true});load();
  }
  let eventFilter='all',eventQuery='';
  function journal(technical){

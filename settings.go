@@ -170,6 +170,9 @@ type WindowGeom struct {
 }
 
 type ExperienceSettings struct {
+	Landscape      string   `json:"landscape,omitempty"`
+	Weather        string   `json:"weather,omitempty"`
+	Economy        bool     `json:"economy,omitempty"`
 	Density        string   `json:"density"`
 	PinnedPrograms []string `json:"pinnedPrograms,omitempty"`
 	Home           string   `json:"home"`
@@ -183,6 +186,16 @@ type ExperienceSettings struct {
 }
 
 func (e *ExperienceSettings) normalize() {
+	switch e.Landscape {
+	case "lake", "plain":
+	default:
+		e.Landscape = ""
+	}
+	switch e.Weather {
+	case "snow", "rain", "cloud":
+	default:
+		e.Weather = ""
+	}
 	if e.Density != "compact" {
 		e.Density = "comfortable"
 	}

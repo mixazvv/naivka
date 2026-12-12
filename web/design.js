@@ -264,9 +264,9 @@ function mapEnds() {
 }
 
 // ---------- мини-окно из трея ----------
-let miniTimer = 0;
+let miniTimer = 0, miniLoadedAt = 0;
 let miniBusy = false;
-let miniFavoritesOnly=true,miniSelecting=false;
+let miniFavoritesOnly=true,miniSelecting=false,miniPinned=false;
 
 async function miniBoot() {
   document.body.classList.add('mini-mode');
@@ -288,7 +288,12 @@ async function miniRefresh(full) {
   if (!miniBusy) {
     miniBusy = true;
     try {
-      if (full || !S) S = await api('/api/settings');
+      if (full || !S || (miniPinned && Date.now()-miniLoadedAt>10000 && !miniSelecting && !savePending && !saveFlight)) {
+        const revision = editRevision;
+        const fresh = await api('/api/settings');
+        if (!S || (revision===editRevision && !savePending && !saveFlight && !miniSelecting)) S = fresh;
+        miniLoadedAt = Date.now();
+      }
       if ((S.lang === 'en' ? 'en' : 'ru') !== LANG) { try { localStorage.setItem('naivka-lang', S.lang === 'en' ? 'en' : 'ru'); } catch (_) { /* как есть */ } location.reload(); return; }
       ST = await api('/api/state');
       if (ST.running) { PX = await api('/api/proxies'); if (PX && PX.running === false) PX = null; } else PX = null;
@@ -300,7 +305,7 @@ async function miniRefresh(full) {
     } catch (_) { /* Naivka перезапускается */ }
     finally { miniBusy = false; }
   }
-  miniTimer = setTimeout(() => miniRefresh(false), 1000);
+  miniTimer = setTimeout(() => miniRefresh(false), S?.experience?.economy ? 3000 : 1000);
 }
 
 function miniServerList() {
@@ -337,6 +342,15 @@ function renderMini() {
       list.push(row(sv.id, (sv.fav ? '★ ' : '') + sv.name, protoName(sv), g && g.countryCode, delayFor(sv.id)));
     }
     return [
+      h('div',{class:'mini-strip'},
+        h('span',{class:'mini-grab',title:'Переместить окно',onmousedown:e=>{if(e.button===0)hostCmd('drag');}},'⠿ Naivka'),
+        h('button',{class:'btn small','aria-pressed':String(miniPinned),onclick:e=>{
+          miniPinned=!miniPinned;
+          hostCmd('pinMini',{pinned:miniPinned});
+          e.currentTarget.setAttribute('aria-pressed',String(miniPinned));
+          e.currentTarget.textContent=miniPinned?'Открепить':'Закрепить';
+        }},miniPinned?'Открепить':'Закрепить'),
+        h('button',{class:'btn small','aria-label':'Скрыть',onclick:()=>hostCmd('hide')},'×')),
       h('div', { class: 'mini-head' },
         h('div', { class: 'mini-power' }, powerButton('miniPower', 'small')),
         h('div', { class: 'mini-status' },
