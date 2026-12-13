@@ -31,3 +31,8 @@ assert.equal(requests,0,'rendering scores must not initiate network probes');
  assert.equal(requests,1,'unexpected background polling');
  console.log('Server scores: confidence labels, unknown speed, explicit API read and closed dialog: OK');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+context.data.rows[0].eligible=true;
+context.data.rows[0].quarantineUntil=0;
+assert.match(text(vm.runInContext('serverScoresResults(data)',context)),/Лучший по свежим проверкам/);
+context.data.rows[0].quarantineUntil=1800000000;
+assert.doesNotMatch(text(vm.runInContext('serverScoresResults(data)',context)),/Лучший по свежим проверкам/);

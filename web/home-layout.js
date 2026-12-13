@@ -75,10 +75,12 @@ const HomeLayout = (() => {
       const list=defaults();
       if(kind==='minimal')for(const w of list)if(['ip','session','activity','ready'].includes(w.id))w.hidden=true;
       if(kind==='monitor') {const priority=['status','notices','speed','ip','session','routes','controls','ready','activity'];list.sort((a,b)=>priority.indexOf(a.id)-priority.indexOf(b.id));}
-      S.layout={version:2,wide:list,narrow:defaults()};changed();
+      ensure();
+      S.layout[area]=list;
+      changed();
     };
     const dialog=openDialog(h('h2',null,'Настроить главный экран'),note,
-      h('div',{class:'row'},h('button',{class:'btn',onclick:()=>preset('standard')},'Стандартный'),h('button',{class:'btn',onclick:()=>preset('minimal')},'Минимализм'),h('button',{class:'btn',onclick:()=>preset('monitor')},'Мониторинг')),
+      h('div',{class:'row'},h('button',{class:'btn',onclick:()=>{S.layout=before;modified=true;save();apply();dialog.close();}},'Отменить правки'),h('button',{class:'btn',onclick:()=>preset('standard')},'Стандартный'),h('button',{class:'btn',onclick:()=>preset('minimal')},'Минимализм'),h('button',{class:'btn',onclick:()=>preset('monitor')},'Мониторинг')),
       h('p',{class:'hint'},'Перетаскивайте карточки на схеме или задайте колонку, строку и высоту. Стрелки на карточке двигают её с клавиатуры. Пересечения автоматически устраняются; важные кнопки остаются видимыми.'),preview,rows,h('div',{class:'row end mt'},h('button',{class:'btn',onclick:()=>dialog.close()},'Готово')));
     dialog.classList.add('wide');dialog.addEventListener('close',()=>{if(!modified){S.layout=before;apply();}});paint();
   }

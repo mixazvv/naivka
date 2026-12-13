@@ -1,6 +1,11 @@
 function serverScoresResults(data) {
   const rows = data.rows || [];
+  const best = data.enabled && rows.filter(r => r.eligible && !r.quarantineUntil &&
+    r.successes >= 2 && Number.isFinite(r.score) && serverByTag(r.tag))
+    .sort((a,b) => b.score - a.score)[0];
   return h('div', null,
+    best ? h('p', { class:'score-recommendation' }, 'Лучший по свежим проверкам: ',
+      h('b', null, serverByTag(best.tag).name || best.tag), ' · '+best.score.toFixed(1)+' / 100') : null,
     h('p', { class: 'hint' }, data.enabled ? 'Режим включён. Свежие контрольные запросы выполняются раз в минуту при работающем ядре.' : 'Режим выключен. Включите «Умный выбор своих серверов» в настройках надёжности.'),
     h('p', { class: 'hint' }, 'История до 20 проверок за 15 минут хранится только в памяти и сбрасывается после смены выбора, конфигурации или перезапуска ядра. Это успешность HTTP-запросов через сервер, не ICMP-потери. Скорость загрузки неизвестна и в оценке не учитывается.'),
     rows.length ? h('table', { class: 'table' },

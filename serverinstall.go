@@ -762,6 +762,24 @@ func (a *App) serverInstallRoutes(api func(method, path string, f apiFunc)) {
 		}
 		return map[string]string{"fingerprint": fp, "type": typ}, nil
 	})
+	api("POST", "/api/server/preflight", func(r *http.Request) (any, error) {
+		var req serverInstallReq
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if err := req.check(); err != nil {
+			return nil, err
+		}
+		cl, err := sshDial(req.Host, req.Port, req.User, req.Password, req.Key, req.Passphrase, req.Fingerprint)
+		if err != nil {
+			return nil, err
+		}
+		defer cl.Close()
+		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		defer cancel()
+		return collectVPS(ctx, cl)
+	})
+	api("POST", "/api/server/remnawave", remnawaveUsers)
 	api("POST", "/api/server/install", func(r *http.Request) (any, error) {
 		var req serverInstallReq
 		if err := decode(r, &req); err != nil {

@@ -13,7 +13,10 @@ const root = path.resolve(__dirname, '..');
     const page = await browser.newPage({ viewport: { width: 1180, height: 760 } });
     const errors = []; page.on('pageerror', e => errors.push(e.stack));
     await page.setContent('<div id="tree" class="lanes-box"><button class="power" aria-label="Disconnect"></button></div>');
-    for (const file of ['web/app.css', 'web/flow.css', 'web/gold.css', 'web/pixels.css']) await page.addStyleTag({ path: path.join(root, file) });
+    const html = fs.readFileSync(path.join(root, 'web/index.html'), 'utf8');
+    for (const [, file] of html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) {
+      await page.addStyleTag({ path: path.join(root, 'web', file) });
+    }
     await page.addStyleTag({ content: '#tree{position:relative;width:1000px;height:540px;margin:50px auto}.power{background:var(--raised)}' });
     await page.evaluate(() => {
       window.REDUCE = matchMedia('(prefers-reduced-motion: reduce)'); window.ICONS = { server: 'M5 5h14v14H5z', globe: 'M12 3v18', shield: 'M5 5h14v14H5z', tg: 'M3 12h18' };
@@ -59,6 +62,14 @@ const root = path.resolve(__dirname, '..');
     assert(frames[1].at(-1) > frames[0].at(-1), 'upload must move toward internet');
     assert.equal(await page.locator('.br-node[data-key="net"]').count(), 1, 'routes must share one Internet node');
     assert.equal(await page.locator('.route-node').count(), 4);
+    // The branch renderer puts the centre of each icon at its inline left/top.
+    const offsets = await page.locator('.br-node:not(.comp)').evaluateAll(nodes => nodes.map(node => {
+      const disc = node.querySelector('.br-disc').getBoundingClientRect();
+      const box = node.offsetParent.getBoundingClientRect();
+      return { key: node.dataset.key, dx: disc.x + disc.width / 2 - box.x - parseFloat(node.style.left),
+        dy: disc.y + disc.height / 2 - box.y - parseFloat(node.style.top) };
+    }));
+    assert(offsets.every(o => Math.hypot(o.dx, o.dy) < 1), JSON.stringify(offsets));
     const joins = await page.evaluate(() => {
       const box = document.querySelector('#tree').getBoundingClientRect();
       const end = document.querySelector('.br-node[data-key="net"] .br-disc').getBoundingClientRect();
@@ -120,7 +131,7 @@ const root = path.resolve(__dirname, '..');
     await page.setViewportSize({ width: 600, height: 700 });
     await page.addStyleTag({ content: '#tree{width:540px;height:420px;margin:25px auto}' });
     await page.waitForTimeout(300); await page.evaluate(() => renderTree());
-    const leafBoxes = await page.locator('.br-leaf[data-hidden="false"]').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
+    const leafBoxes = await page.locator('.br-leaf[data-hidden="false"], .br-more').evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
     for (const a of leafBoxes) { assert(a.x >= 0 && a.x + a.w <= 600); for (const b of leafBoxes) if (a !== b) assert(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), 'leaves overlap'); }
     if (await page.locator('.br-leaf[data-hidden="true"]').count()) {
       const more = page.locator('.br-more').first(); await more.click();

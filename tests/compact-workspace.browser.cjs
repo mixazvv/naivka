@@ -1,7 +1,7 @@
 // Shipped UI with a local static server and an in-page API fixture. No VPN/SSH.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright'),root=path.resolve(__dirname,'../web');
-const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!file.startsWith(root+path.sep)||!fs.existsSync(file)){res.writeHead(404).end();return;}let content=fs.readFileSync(file);if(file.endsWith('/app.js'))content=content.toString().replace(/\nboot\(\);\s*$/,'\n');res.setHeader('Content-Type',({'.html':'text/html','.css':'text/css','.js':'text/javascript','.woff2':'font/woff2'})[path.extname(file)]||'application/octet-stream');res.end(content);});
+const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!file.startsWith(root+path.sep)||!fs.existsSync(file)){res.writeHead(404).end();return;}let content=fs.readFileSync(file);if(file.endsWith('/app.js'))content=content.toString().replace(/\nboot\(\);\s*$/,'\n');res.setHeader('Content-Type',({'.html':'text/html','.css':'text/css','.js':'text/javascript','.woff2':'font/woff2','.svg':'image/svg+xml'})[path.extname(file)]||'application/octet-stream');res.end(content);});
 (async()=>{
  if(process.env.CONTROL_SCREENSHOTS)fs.mkdirSync(process.env.CONTROL_SCREENSHOTS,{recursive:true});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    };
    view='overview';main.replaceChildren(viewOverview());applyTheme();applySections();updateStatusNow();renderLive();
   });
-  for(const theme of ['dark','atlas','gold','blocks','custom'])for(const [width,height]of [[1280,720],[1920,1080],[600,900],[320,720]]){
+  for(const theme of ['dark','pereval','atlas','gold','blocks','custom'])for(const [width,height]of [[1280,720],[1920,1080],[600,900],[320,720]]){
    await page.setViewportSize({width,height});await page.evaluate(theme=>{S.theme=theme;applyTheme();updateStatus();renderLive();document.querySelector('#main').scrollTop=0;},theme);await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    const geometry=await page.locator('#homeConnect').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,width:r.width};});assert(geometry.top>=0&&geometry.bottom<=height&&geometry.width>=80,`${theme}/${width}: primary action outside viewport`);
    assert(await page.locator('.stage-inner').evaluate(e=>e.classList.contains('home-compact')));assert.equal(await page.locator('#tileIp').isVisible(),false);
@@ -33,6 +33,18 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
    assert((await page.locator('#lanesBox').boundingBox()).height>=240,'diagram collapsed to zero height');
    assert((await page.locator('#liveCol .live-row').count())<=5);assert(await page.locator('#liveCol').isVisible());
    if(width>1000){const fill=await page.evaluate(()=>{const main=document.querySelector('#main').getBoundingClientRect(),card=document.querySelector('#lanesCard').getBoundingClientRect(),box=document.querySelector('#lanesBox').getBoundingClientRect();return {gap:main.bottom-card.bottom,inside:card.bottom-box.bottom};});assert(fill.gap<=65,`${theme}/${width}: unused height below diagram: ${fill.gap}`);assert(fill.inside<=85,`${theme}/${width}: unused height inside diagram card: ${fill.inside}`);}
+   if (theme === 'blocks') {
+     // Pixels renders an independent SVG grid, not the canvas with HTML discs.
+     assert(await page.locator('#lanesSvg svg').first().isVisible());
+   } else {
+     const drift = await page.locator('#lanesBox .br-node:not(.comp)').evaluateAll(nodes => nodes.map(node => {
+       const disc = node.querySelector('.br-disc').getBoundingClientRect();
+       const box = node.offsetParent.getBoundingClientRect();
+       return Math.hypot(disc.x + disc.width/2 - box.x - parseFloat(node.style.left),
+         disc.y + disc.height/2 - box.y - parseFloat(node.style.top));
+     }));
+     assert(drift.length && drift.every(d => d < 1), theme + '/' + width + ' node drift: ' + drift);
+   }
    if(process.env.CONTROL_SCREENSHOTS&&[1920,1280,320].includes(width))await page.screenshot({path:path.join(process.env.CONTROL_SCREENSHOTS,`home-${theme}-${width}.png`)});
   }
   await page.evaluate(()=>{ST.running=false;updateStatusNow();});
@@ -182,11 +194,48 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.evaluate(()=>installServerDialog());
   await page.getByRole('dialog').getByLabel('Понимаю, что делаю, и это мой сервер').check();
   await page.getByRole('button',{name:'Дальше',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Расширенный',exact:true}).click();
   await page.getByRole('button',{name:'Xray через 3X-UI',exact:true}).click();
   assert(!(await page.getByLabel('Поставить протоколы Naivka',{exact:false}).isChecked()));
   assert(await page.getByText(/Будет установлена только 3X-UI с Xray/).isVisible());
   await page.getByRole('button',{name:'Готовый VPN · sing-box',exact:true}).click();
   assert(await page.getByLabel('Поставить протоколы Naivka',{exact:false}).isChecked());
+  await page.evaluate(()=>{
+    const previous=api;
+    api=async(path,data)=>{
+      if(path==='/api/server/hostkey')return {type:'ssh-ed25519',fingerprint:'SHA256:fixture'};
+      if(path==='/api/server/preflight'){
+        window.checkedVPS=data;
+        return {info:{os:'Debian 12',arch:'amd64'},metrics:{memory_total:2**31,disk_total:2**35,disk_used:2**33},
+          listeners:[{protocol:'tcp',port:443}],checks:[{id:'local_listeners',value:'observed'}]};
+      }
+      if(path==='/api/server/remnawave')return {total:1,users:[{username:'sample-user',status:'ACTIVE'}]};
+      return previous(path,data);
+    };
+  });
+  const wizard=page.getByRole('dialog');
+  await wizard.getByLabel('IP или домен сервера').fill('vps.example.org');
+  await wizard.getByRole('button',{name:'Простой',exact:true}).click();
+  await wizard.getByRole('button',{name:'Проверить ключ сервера'}).click();
+  await wizard.getByLabel(/Отпечаток совпадает/).check();
+  await wizard.getByRole('button',{name:'Проверить VPS'}).click();
+  await wizard.getByText(/Заняты tcp/).waitFor();
+  assert.equal(await page.evaluate(()=>checkedVPS.hy2),false);
+  assert.equal(await page.evaluate(()=>checkedVPS.host),'vps.example.org');
+  const install=wizard.getByRole('button',{name:'Установить',exact:true});
+  assert(await install.isDisabled());
+  await wizard.getByLabel(/Я проверил предупреждения/).check();
+  assert(await install.isEnabled());
+  if(process.env.CONTROL_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CONTROL_SCREENSHOTS,'vps-review.png')});
+  await wizard.evaluate(d=>d.close());
+  await page.evaluate(()=>VPSCenter.panel());
+  await wizard.getByLabel('Адрес панели').fill('https://panel.example.org');
+  await wizard.getByLabel('API-токен').fill('test-token');
+  await wizard.getByRole('button',{name:'Получить список'}).click();
+  await wizard.getByText(/sample-user/).waitFor();
+  await wizard.getByLabel('Адрес панели').fill('https://other.example.org');
+  assert.equal(await wizard.getByLabel('API-токен').inputValue(),'');
+  assert(!await wizard.getByText(/sample-user/).count());
   await page.getByRole('dialog').evaluate(d=>d.close());
   await page.evaluate(()=>{
    window.vpsServiceCalls=[];window.vpsAuthed=false;const previousAPI=api;
@@ -212,5 +261,65 @@ const server=http.createServer((req,res)=>{const u=new URL(req.url,'http://local
   await page.getByRole('button',{name:'Журнал',exact:true}).click();await page.getByRole('button',{name:'Загрузить журнал',exact:true}).click();await page.getByText('Example log: connection timeout',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Порты',exact:true}).click();await page.getByText('443',{exact:true}).waitFor();
   await page.getByRole('dialog').getByRole('button',{name:'Закрыть',exact:true}).click();assert.deepEqual(errors,[]);
+  await page.evaluate(()=>VPSCenter.dashboard());
+  await wizard.getByText('CPU 10%',{exact:true}).first().waitFor();
+  assert(!(await wizard.innerText()).includes('vps-fixture-password'));
+  await wizard.getByRole('button',{name:'Закрыть',exact:true}).click();
+  await page.evaluate(()=>{
+    const saved=api;
+    api=(path,data)=>path==='/api/server/hostkey'?new Promise(resolve=>window.finishKey=resolve):saved(path,data);
+    ownHostDialog();
+  });
+  const address=wizard.getByLabel('IP или домен сервера');
+  await address.fill('first.example.org');
+  await wizard.getByRole('button',{name:'Проверить ключ сервера'}).click();
+  await address.fill('second.example.org');
+  await page.evaluate(()=>finishKey({type:'ssh-ed25519',fingerprint:'SHA256:stale'}));
+  assert.equal(await wizard.getByText(/SHA256:stale/).count(),0);
+  assert(await wizard.getByRole('button',{name:'Добавить',exact:true}).isDisabled());
+  await wizard.getByRole('button',{name:'Отмена',exact:true}).click();
+  // The journal used to leave the previously selected tab highlighted.
+  await page.evaluate(() => openDiag('now'));
+  const selectedTab = page.locator('.diag-nav [aria-pressed="true"]');
+  await page.locator('.diag-log').click();
+  assert.equal(await selectedTab.count(), 1);
+  assert(await selectedTab.evaluate(el => el.classList.contains('diag-log')));
+  await page.locator('.diag-nav [data-v="now"]').click();
+  assert.equal(await selectedTab.count(), 1);
+  assert.equal(await selectedTab.getAttribute('data-v'), 'now');
+  assert.deepEqual(errors, []);
+  await page.evaluate(() => {
+    S.servers = [{id:'a',name:'NL',type:'trojan',host:'a.invalid',port:443},
+      {id:'b',name:'Unlocated',type:'trojan',host:'b.invalid',port:443}];
+    S.showIp = true;
+    srvGeo = {a:{info:{countryCode:'NL'}}};
+    STATS.delays = {a:[{ms:30},{ms:0},{ms:40}]};
+    Companion.track(true,'s-a');
+    Companion.track(true,'s-a');
+    Companion.map();
+  });
+  assert.equal(await page.locator('.fleet-pin').count(),1);
+  assert.equal(await page.locator('dialog[open] option').count(),2);
+  await page.locator('.fleet-pin').click();
+  await page.locator('.fleet-entry').click();
+  assert.equal(await page.locator('.server-trend details p').count(),1);
+  assert.match(await page.locator('.server-trend').innerText(),/2 из 3.*35 мс/);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    S.experience.effects='balanced';
+    Companion.preferences();
+  });
+  const scene=page.locator('dialog[open]');
+  await scene.locator('select').first().selectOption('lake');
+  await scene.locator('select').last().selectOption('rain');
+  await scene.locator('input').check();
+  assert.deepEqual(await page.evaluate(()=>[S.experience.landscape,S.experience.weather,NaivkaExperience.motion.matches]),['lake','rain',true]);
+  await scene.locator('input').uncheck();
+  assert.equal(await page.evaluate(()=>NaivkaExperience.level),'balanced');
+  await page.keyboard.press('Escape');
+  await page.evaluate(()=>{toast('https://private.invalid/key',true);Companion.history()});
+  assert(!(await page.locator('.notice-history').textContent()).includes('private.invalid'));
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>server.close());

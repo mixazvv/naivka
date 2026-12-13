@@ -59,12 +59,12 @@ const server = http.createServer(async (req, res) => {
       window.model={phase:'on',lanes:[{key:'proxy',active:true,color:'#80ff80',speed:1000,node:{title:'Сервер'}},{key:'direct',active:true,color:'#80aaff'}],top:[{key:'example',label:'Сервис',route:'proxy',speed:1000}],onNode:k=>actions.push(k),why:()=>['Правило'],onPick:i=>actions.push(i.current),onDrop:async()=>false};
       RouteDiagrams.update(box,model,'orbit');
     });
-    await page.getByRole('button',{name:'Сервер',exact:true}).click();
+    await page.getByRole('button',{name:'Через сервер · Сервер',exact:true}).click();
     await page.getByRole('button',{name:'Сервис: Через сервер',exact:true}).press('Enter');
     assert.deepEqual(await page.evaluate(()=>actions),['proxy','proxy']);
     assert.equal(await page.locator('.route-group').count(),2);
     const drop = async () => page.evaluate(() => {
-      const dt=new DataTransfer(), leaf=document.querySelector('.route-service'), target=document.querySelector('[data-route="direct"]');
+      const dt=new DataTransfer(), leaf=document.querySelector('.route-service'), target=document.querySelector('.route-group[data-route="direct"]');
       leaf.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt}));
       target.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:dt}));
     });
@@ -88,6 +88,11 @@ const server = http.createServer(async (req, res) => {
     assert.equal(await page.locator('#tileIp').getAttribute('data-layout-hidden'),'');
     assert(await page.locator('#lanesCard').isVisible());
     await page.getByRole('button',{name:'Готово',exact:true}).click();
+    await page.evaluate(()=>HomeLayout.edit());
+    const saved=await page.evaluate(()=>JSON.stringify(S.layout));
+    await page.getByRole('button',{name:'Мониторинг',exact:true}).click();
+    await page.getByRole('button',{name:'Отменить правки',exact:true}).click();
+    assert.equal(await page.evaluate(()=>JSON.stringify(S.layout)),saved);
     await page.evaluate(()=>HomeLayout.edit());
     await page.getByRole('button',{name:'Стандартный',exact:true}).click();
     assert.equal(await page.locator('.home-custom').count(),0);

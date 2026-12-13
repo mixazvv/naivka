@@ -47,7 +47,7 @@ function vpsAddressDialog(host) {
       const selected = commit ? Array.from(preview.querySelectorAll('input[data-address-server]:checked')).map(x => x.value) : [];
       const result = await api('/api/ownhost/address', { host: host.id || '', address: address.value.trim(), apply: commit, confirm: commit, revision: plan?.revision || '', servers: selected,
         ...(manual ? {manual:{old:oldAddress.value.trim(),port:Number(sshPort.value),user:sshUser.value.trim(),fingerprint:plan?.fingerprint || ''},keyConfirmed:commit&&keyAgree.checked} : {}) });
-      if (commit) { S = result.settings; if(host.id)delete FRIENDS[host.id]; }
+      if (commit) { S = result.settings; if(host.id){delete FRIENDS[host.id];globalThis.VPSCenter?.forget(host.id);} }
       if (!dialog.isConnected) return;
       if (commit) {
         finished = true;

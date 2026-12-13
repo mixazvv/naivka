@@ -66,12 +66,27 @@ func TestNormalizeAccent(t *testing.T) {
 }
 
 func TestNormalizeThemeDarkOnly(t *testing.T) {
-	for in, want := range map[string]string{"light": "dark", "system": "dark", "dark": "dark", "atlas": "atlas", "gold": "gold", "blocks": "blocks"} {
+	for in, want := range map[string]string{"light": "dark", "system": "dark", "dark": "dark", "pereval": "pereval", "atlas": "atlas", "gold": "gold", "blocks": "blocks"} {
 		s := DefaultSettings()
 		s.Theme = in
 		s.normalize()
 		if s.Theme != want {
 			t.Fatalf("theme %q → %q, want %q", in, s.Theme, want)
+		}
+	}
+}
+
+func TestPerevalAccent(t *testing.T) {
+	s := DefaultSettings()
+	if s.Theme != "pereval" {
+		t.Fatalf("new installation theme: %q", s.Theme)
+	}
+	s.Accent = "#123456"
+	for in, want := range map[string]string{"": perevalDefault, "invalid": perevalDefault, " #abc123 ": "#ABC123", "#B6E35A": "#B6E35A"} {
+		s.PerevalAccent = in
+		s.normalize()
+		if s.PerevalAccent != want || defaultLogoColors(s).Bg != want || s.Accent != "#123456" {
+			t.Fatalf("accent %q: Pereval %q, Flow %q", in, s.PerevalAccent, s.Accent)
 		}
 	}
 }

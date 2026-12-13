@@ -16,7 +16,11 @@ window.NaivkaExperience = (() => {
   document.addEventListener('visibilitychange', changed);
   function configure(p = {}) {
     const before = JSON.stringify(prefs);
-    prefs = { effects: p.effects || 'balanced', sound: p.sound || 'off', volume: Number.isFinite(p.volume) ? p.volume : 20, atmosphere: p.atmosphere || 'off' };
+    const root = document.documentElement;
+    root.dataset.landscape = p.landscape || 'default';
+    root.dataset.weather = p.weather || 'default';
+    root.toggleAttribute('data-economy', !!p.economy);
+    prefs = { effects: p.economy ? 'off' : p.effects || 'balanced', sound: p.sound || 'off', volume: Number.isFinite(p.volume) ? p.volume : 20, atmosphere: p.atmosphere || 'off' };
     level = ['off', 'low', 'balanced', 'full'].includes(prefs.effects) ? prefs.effects : 'balanced';
     if (JSON.stringify(prefs) !== before) { stopSound(); changed(); atmosphere(); }
   }
@@ -70,7 +74,7 @@ window.NaivkaExperience = (() => {
   function stopSeason() { cancelAnimationFrame(seasonalFrame); seasonalFrame = 0; seasonalLast = 0; seasonalCanvas?.remove(); seasonalCanvas = null; particles = []; }
   function seasonFrame(now) {
     seasonalFrame = 0;
-    if (motion.matches || prefs.atmosphere === 'off') { stopSeason(); return; }
+    if (motion.matches || prefs.atmosphere === 'off' || document.body.classList.contains('mini-mode')) { stopSeason(); return; }
     seasonalFrame = requestAnimationFrame(seasonFrame);
     if (now - seasonalLast < 1000 / 24) return;
     const dt = seasonalLast ? Math.min(.1, (now - seasonalLast) / 1000) : 0; seasonalLast = now;

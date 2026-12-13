@@ -1,0 +1,131 @@
+/* Перевал. Выбранный вручную акцент остаётся приоритетным. */
+:root[data-pereval][data-solid] {
+  --bg: #161516;
+  --nav: #1e1d1f;
+  --surface: #222123;
+  --raised: #2d2b2d;
+  --layer: #262426;
+  --ink: #faf7f3;
+  --muted: #c2bbb7;
+  --faint: #a29b98;
+  --line: #403c3e;
+  --tunnel: #ffad74;
+  --tunnel-soft: #422f26;
+  --direct: #77d7c6;
+  --direct-soft: #203a36;
+  --tg: #c6afff;
+  --chart-tunnel: var(--tunnel);
+  --chart-direct: var(--direct);
+  --logo: #ffad74;
+  --on-accent: #231710;
+  --logo-ink: #231710;
+  --on-ink: #19171a;
+  --r-lg: 13px;
+  --r-md: 9px;
+  --control-radius: 9px;
+}
+
+.theme-tile[data-theme="pereval"] .theme-prev {
+  background: #252124 url(pereval.svg) center / 100% 100%;
+}
+
+/* Use the existing station dots, shortcut keys and progress track. */
+@media (min-width: 901px) {
+  :root[data-pereval][data-nav="list"] .rail::before,
+  :root[data-pereval][data-nav="list"] .rail::after,
+  :root[data-pereval][data-nav="list"] .petal { display: block; }
+  :root[data-pereval][data-nav="list"] .nav-item {
+    grid-template-columns: 10px 18px minmax(0,1fr);
+    gap: 10px;
+    padding-left: 13px;
+  }
+  :root[data-pereval][data-nav="list"] .nav-item[aria-current="page"] {
+    background: transparent;
+    box-shadow: none;
+    font-weight: 600;
+  }
+  :root[data-pereval][data-nav="list"] .nav-item[aria-current="page"] .petal {
+    outline: 1px dashed var(--tunnel);
+    outline-offset: 4px;
+  }
+}
+
+:root[data-pereval][data-solid] :is(.stage-head, .view > .title-row:first-child, .view > h1:first-child, .settings-topbar) {
+  background: #252124 url(pereval.svg) center / 100% 100% no-repeat;
+  border: 1px solid #4b4241;
+  border-radius: var(--r-lg);
+  box-shadow: none;
+  isolation: isolate;
+  overflow: clip;
+}
+:root[data-pereval] :is(.view > .title-row:first-child, .view > h1:first-child, .settings-topbar) {
+  position: relative;
+  padding: 18px 54px 18px 20px;
+}
+:root[data-pereval] .stage-inner:not(.home-compact) > .stage-head { position: relative; }
+:root[data-pereval] :is(h1, .stage-status, .settings-topbar .hint) { text-shadow: 0 1px 4px #161516; }
+:root[data-pereval] :is(.stage-head, .title-row, .settings-topbar) :is(select, input, .btn:not(.primary)) {
+  background-color: #201e20;
+}
+:root[data-pereval] :is(.lanes-stage, .live-col, .home-pulse, .panel, .card, .scard) {
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+  border-radius: var(--r-lg);
+}
+:root[data-pereval] .lanes-box {
+  background-image: radial-gradient(#ffffff0c .8px, transparent 1px);
+  background-size: 16px 16px;
+}
+:root[data-pereval] :is(.br-leaf-body, .scard:hover) { background-color: var(--raised); }
+:root[data-pereval] .scard.sel { border-color: var(--tunnel); background: var(--tunnel-soft); }
+:root[data-pereval] :is(dialog, select, option) { background-color: var(--surface); color: var(--ink); }
+:root[data-pereval] :focus-visible { outline: 2px solid var(--direct); outline-offset: 2px; }
+
+/* Cable starts at (250,102) in the 1200 × 180 landscape. Move only the cabin. */
+@media (min-width: 1101px) and (min-height: 761px) {
+  :root[data-pereval] :is(.view > .title-row:first-child, .view > h1:first-child, .settings-topbar) {
+    padding-block: 30px;
+  }
+  :root[data-pereval] :is(.stage-head, .view > .title-row:first-child, .view > h1:first-child, .settings-topbar)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 36'%3E%3Cpath d='M15 0V12M9 1H21' stroke='%23e8dbbe' stroke-width='2'/%3E%3Crect x='1' y='11' width='28' height='22' rx='5' fill='%23ffad74'/%3E%3Cpath d='M5 15H13V24H5ZM17 15H25V24H17Z' fill='%232d2527'/%3E%3C/svg%3E") no-repeat;
+    background-size: 24px 29px;
+    clip-path: inset(0 calc(100% - 25px) calc(100% - 30px) 0);
+    transform: translate(calc(44% - 12px), 28.87%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-pereval]:is([data-effects="balanced"],[data-effects="full"]) :is(.stage-head, .view > .title-row:first-child, .view > h1:first-child, .settings-topbar)::before {
+      animation: pereval-lift 24s linear infinite alternate;
+    }
+  }
+}
+@keyframes pereval-lift { to { transform: translate(calc(57% - 12px), 13.27%); } }
+@media (max-width: 900px), (max-height: 680px) {
+  :root[data-pereval] :is(.view > .title-row:first-child, .view > h1:first-child, .settings-topbar) {
+    padding: 10px 42px 10px 12px;
+  }
+  :root[data-pereval][data-solid] :is(.stage-head, .view > .title-row:first-child, .view > h1:first-child, .settings-topbar) {
+    background-image: linear-gradient(#25212488,#25212488), url(pereval.svg);
+  }
+}
+.theme-tile[data-theme="pereval"] .theme-prev i:nth-child(2) { background: #302929; }
+.theme-tile[data-theme="pereval"] .theme-prev i:nth-child(3) { background: #ffad74; }
+:root[data-pereval] .btn.primary.home-connect {
+  color: var(--on-accent);
+  background: var(--tunnel);
+  border-color: transparent;
+  box-shadow: none;
+}
+:root[data-pereval] .btn.primary.home-connect:hover:not(:disabled) { filter: brightness(1.08); }
+:root[data-pereval] .oled-check { display: none; }
+@media (max-width: 900px), (max-height: 760px) {
+  :root[data-pereval][data-solid] .view.settings-view > .settings-topbar:first-child {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 180" preserveAspectRatio="none">
+  <defs>
+    <pattern id="sun" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 1H4" stroke="#ffad74" stroke-width="3"/>
+    </pattern>
+    <linearGradient id="veil">
+      <stop offset=".19" stop-color="#252124"/>
+      <stop offset=".54" stop-color="#252124" stop-opacity="0"/>
+      <stop offset=".69" stop-color="#252124" stop-opacity=".12"/>
+      <stop offset=".89" stop-color="#252124" stop-opacity=".92"/>
+    </linearGradient>
+    <path id="ridge" d="M180 151l70 -22 40 10 38 -5 42 7 55 -21 29 3 38 -12 49 5 40 -29 30 -6 44 -29 24 3 34 -10 51 27 32 6 56 42 56 -4 74 -20 100 37 148 11v70H180Z"/>
+    <path id="hill" d="M240 177l112 -29 50 7 85 -17 28 5 66 -17 46 -21 36 3 42 -13 23 4 48 -16 28 -19 37 10 55 -7 35 30 46 9 30 28 58 -9 135 31v50H240Z"/>
+    <path id="foot" d="M460 183l97 -24 45 4 57 -25 47 -4 54 -20 22 6 43 -14 31 4 54 -23 33 7 38 -8 64 29 41 -3 54 32 60 12v48H460Z"/>
+    <g id="lines" fill="none" stroke="#ffad74">
+      <use href="#ridge"/><use href="#hill"/><use href="#foot"/>
+    </g>
+  </defs>
+  <circle cx="813" cy="72" r="52" fill="url(#sun)"/>
+  <use href="#ridge" fill="#4a3831"/>
+  <use href="#hill" fill="#342e2c"/>
+  <use href="#foot" fill="#252326"/>
+  <use href="#lines" opacity=".32"/>
+  <g opacity=".1">
+    <use href="#lines" y="5"/><use href="#lines" y="10"/><use href="#lines" y="15"/>
+    <use href="#lines" y="20"/><use href="#lines" y="25"/><use href="#lines" y="30"/>
+  </g>
+  <path d="M250 102L850 -6" stroke="#afa498"/>
+  <rect width="1200" height="180" fill="url(#veil)"/>
+</svg>

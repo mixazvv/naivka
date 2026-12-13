@@ -928,10 +928,6 @@ body.mini-mode { overflow: hidden; height: auto; background: var(--surface); }
 .own-proto span { color: var(--muted); font-size: 13px; }
 :root[data-skin="gold"] .own-proto { border-radius: 0; }
 @media (max-width: 760px) { .own-protos { grid-template-columns: 1fr; } }
-/* Мозаичная прогрузка: квадраты фона исчезают в случайном порядке. */
-.chunks { position: fixed; z-index: 50; display: grid; pointer-events: none; }
-.chunks i { display: block; width: 32px; height: 32px; animation: chunkOut .28s steps(3) forwards; }
-@keyframes chunkOut { to { opacity: 0; } }
 .sig { display: none; }
 
 /* Оформление «Пикселей» — pixels.css; графика кнопки скрыта в остальных темах. */
