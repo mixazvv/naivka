@@ -1,5 +1,5 @@
 'use strict';
-// Движение интерфейса: бегунок меню, появление разделов, волна от щелчка, реакция на смену состояния.
+// Движение интерфейса: бегунок меню, появление разделов, отклик на щелчок, реакция на смену состояния.
 // Только оформление: не трогает настройки, ядро и сеть. Уважает «Эффекты» и системное «уменьшить движение».
 (() => {
   const root = document.documentElement;
@@ -78,21 +78,7 @@
     setTimeout(() => dot.remove(), 650);
   }
 
-  // Подсветка под курсором (только «Полный»).
-  let spotAt = 0;
-  function spot(e) {
-    if (level() !== 'full' || calm()) return;
-    const now = performance.now();
-    if (now - spotAt < 16) return;
-    spotAt = now;
-    const c = e.target.closest?.('.card, .set-card, .tile, .scard, .lanes-stage, .live-col');
-    if (!c) return;
-    const r = c.getBoundingClientRect();
-    c.style.setProperty('--mx', e.clientX - r.left + 'px');
-    c.style.setProperty('--my', e.clientY - r.top + 'px');
-  }
-
-  // Смена состояния: подключились — волна от кнопки и вспышка шапки; ошибка — шапка вздрагивает.
+  // Смена состояния: подключились — рамка шапки прочерчивается цветом; ошибка — шапка вздрагивает.
   function states() {
     let was = document.body.dataset.state;
     new MutationObserver(() => {
@@ -105,18 +91,6 @@
       const again = (cls) => { if (!head) return; head.classList.remove(cls); head.offsetWidth; head.classList.add(cls); setTimeout(() => head.classList.remove(cls), 1000); };
       if (now === 'on' && prev !== 'on') {
         again('fx-flash');
-        if (rich() && !document.getElementById('drawer')?.classList.contains('open')) {
-          const from = document.querySelector('.home-led') || document.getElementById('homeConnect');
-          const r = from?.getBoundingClientRect();
-          if (r && r.width) {
-            const w = document.createElement('i');
-            w.className = 'fx-wave';
-            w.style.left = r.left + r.width / 2 + 'px';
-            w.style.top = r.top + r.height / 2 + 'px';
-            document.body.append(w);
-            setTimeout(() => w.remove(), 1200);
-          }
-        }
       } else if ((now === 'err' || now === 'blocked') && prev !== now) again('fx-shake');
     }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
   }
@@ -142,7 +116,6 @@
     states();
     ticks();
     document.addEventListener('pointerdown', ripple, { passive: true });
-    document.addEventListener('pointermove', spot, { passive: true });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

@@ -15,6 +15,7 @@
     const on = !['off', 'wait', 'err'].includes(state) || !inner.classList.contains('home-compact');
     inner.classList.toggle('home-launch', !on);
     const b = document.getElementById('homeConnect');
+    if (b && !on) dial(b.parentElement);
     if (b) {
       const text = b.textContent.trim();
       const kind = /добав/i.test(text) ? 'add' : 'power';
@@ -22,6 +23,26 @@
       if (b.getAttribute('aria-label') !== text) b.setAttribute('aria-label', text);
       b.dataset.tip = text;
     }
+  }
+
+  // Шкала из 72 делений вокруг кнопки: каждое шестое длиннее, сверху метка-указатель.
+  function dial(host) {
+    if (!host || host.querySelector(':scope > .launch-dial')) return;
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'launch-dial'); svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2 - Math.PI / 2, major = i % 6 === 0, r1 = major ? 89 : 91, r2 = 97;
+      const l = document.createElementNS(NS, 'line');
+      l.setAttribute('x1', (100 + Math.cos(a) * r1).toFixed(2)); l.setAttribute('y1', (100 + Math.sin(a) * r1).toFixed(2));
+      l.setAttribute('x2', (100 + Math.cos(a) * r2).toFixed(2)); l.setAttribute('y2', (100 + Math.sin(a) * r2).toFixed(2));
+      if (major) l.setAttribute('class', 'major');
+      l.style.setProperty('--i', i);
+      svg.append(l);
+    }
+    const idx = document.createElementNS(NS, 'path');
+    idx.setAttribute('class', 'dial-index'); idx.setAttribute('d', 'M100 0.5l4 6h-8z');
+    svg.append(idx);
+    host.prepend(svg);
   }
 
   // ---------- Всплывающие названия ----------

@@ -26,14 +26,13 @@
 .ins-session.tight { visibility: hidden; }
 .ins-session { flex: 1 1 auto; display: grid; place-items: center; align-content: center; gap: 18px; padding: 10px 4px; animation: pop .6s var(--ease-out, ease) both; }
 .ins-session-ring { position: relative; width: 132px; height: 132px; }
-.ins-session-ring .ins-donut { filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--tunnel) 30%, transparent)); }
 .ins-session-total { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; text-align: center; }
-.ins-session-total b { font: 600 18px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+.ins-session-total b { font: 600 17px/1.1 var(--mono); letter-spacing: -.02em; }
 .ins-session-total small { color: var(--muted); font-size: 11px; margin-top: 3px; }
 .ins-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; width: min(200px, 100%); }
 .ins-legend li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
 .ins-legend li i { width: 10px; height: 10px; border-radius: 3px; }
-.ins-legend li b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.ins-legend li b { color: var(--ink); font: 600 12px/1 var(--mono); }
 :root:is([data-skin="gold"], [data-skin="blocks"]) .ins-legend li i { border-radius: 0; }
 
 /* ---------- Стартовый экран: пинг выбранного сервера ---------- */
@@ -41,7 +40,7 @@
   background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; animation: rise .5s .15s var(--ease-out, ease) both; }
 .ins-launch[hidden] { display: none; }
 .ins-launch .spark { width: 90px; height: 22px; }
-.ins-launch-ms { color: var(--ink); font-weight: 600; }
+.ins-launch-ms { color: var(--ink); font: 600 12.5px/1 var(--mono); }
 .ins-launch-ms.bad { color: var(--danger); }
 :root:is([data-skin="gold"], [data-skin="blocks"]) .ins-launch { border-radius: 0; }
 
@@ -86,7 +85,7 @@ td.hits::before { content: ""; position: absolute; right: 8px; bottom: 9px; heig
 @media (prefers-reduced-motion: no-preference) {
   :root:is([data-effects="balanced"], [data-effects="full"]) .nav-item[data-live]::after { animation: live-dot 1.6s ease-in-out infinite; }
 }
-@keyframes live-dot { 50% { box-shadow: 0 0 0 2px var(--nav, var(--bg)), 0 0 0 6px color-mix(in srgb, var(--tunnel) 25%, transparent); } }
+@keyframes live-dot { 50% { opacity: .25; } }
 :root[data-skin="blocks"] .nav-item[data-q]::after, :root[data-skin="blocks"] .nav-item[data-live]::after { border-radius: 0; }
 :root[data-nav="wheel"] .nav-item::after { display: none; }
 /* Идёт проверка: по шкале бежит блик — видно, что замер не завис. */
@@ -95,3 +94,5 @@ td.hits::before { content: ""; position: absolute; right: 8px; bottom: 9px; heig
   :root:not([data-effects="off"]) .scard > .ins-gauge[data-q="pending"]::before { animation: gauge-scan 1.1s linear infinite; }
 }
 @keyframes gauge-scan { to { background-position: 200% 0; } }
+:root[data-skin="blocks"] .ins-launch { background: #39342C; color: #E8D9BC; }
+:root[data-skin="blocks"] .ins-launch-ms { color: #F4E9D2; }

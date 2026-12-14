@@ -528,50 +528,42 @@ const Branches = (() => {
       }
     }
   }
-  // Плазма: вокруг живой ветки светится ореол и парят тонкие нити, которые переплетаются и
-  // бегут вдоль линии. Концы у узлов неподвижны. Только при подключении и включённых эффектах.
+  // «Рельсы»: по бокам живой ветки — две тонкие линии, которые чуть покачиваются (концы у узлов
+  // неподвижны), а по ветке бегут короткие поперечные штрихи — как поезд на схеме. Без свечения:
+  // чёткие линии того же цвета. Только при подключении и включённых эффектах.
   function drawPlasma(k, time) {
     const b = br[k], scale = window.NaivkaExperience?.scale ?? 1;
     if (!b || b.grow < .98 || data.offline || !b.active || b.wilt || b.thin || data.phase !== 'on' || reduce() || !scale) return;
     if (document.documentElement.dataset.skin === 'blocks') return;
     if (focusRoute && focusRoute !== k) return;
     const col = css(b.color, time), { points } = curveSamples(k), s = time / 1000;
-    const energy = Math.min(1, .75 + Math.log2(Math.max(0, b.speed) / 1024 + 1) * .06);
+    const kb = Math.max(0, b.speed) / 1024, gauge = 5 + Math.min(2.5, Math.log2(kb + 1) * .25);
     const centre = (i) => { const q = points[i]; return [q.point[0], q.point[1] + b.droop * q.droop]; };
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // Ореол дышит и чуть мерцает.
-    const flick = .5 + .25 * Math.sin(s * 2.1 + k.length) + .12 * Math.sin(s * 7.3 + k.length * 3);
-    ctx.beginPath();
-    for (let i = 0; i < points.length; i++) { const c = centre(i); i ? ctx.lineTo(c[0], c[1]) : ctx.moveTo(c[0], c[1]); }
-    ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 22 * scale;
-    ctx.globalAlpha = .3 * flick * energy * (.6 + scale * .4); ctx.lineWidth = 14; ctx.stroke();
-    ctx.globalAlpha = .22 * flick * energy; ctx.lineWidth = 5; ctx.stroke();
-    ctx.shadowBlur = 0;
-    // Нити плазмы: волны с разной частотой и фазой, огибающая гасит их к концам.
-    const strands = scale >= .6 ? 3 : 1;
-    for (let n = 0; n < strands; n++) {
-      const f = 2.2 + n * 1.35, ph = n * 2.1 + k.length, sp = (1.4 + n * .55) * (n % 2 ? -1 : 1), amp = (6 + n * 2.5) * energy;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = col;
+    // Два рельса: расстояние до оси плавно «дышит» вдоль линии, огибающая сводит их к узлам.
+    for (const side of [-1, 1]) {
       ctx.beginPath();
       for (let i = 0; i < points.length; i++) {
-        const q = points[i], env = Math.sin(Math.PI * q.t) ** 1.4;
-        const off = env * amp * (Math.sin(q.t * f * Math.PI * 2 + s * sp + ph) + .35 * Math.sin(q.t * 17 - s * 5.3 + n));
-        const c = centre(i), x = c[0] + q.normal[0] * off, y = c[1] + q.normal[1] * off;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        const q = points[i], env = Math.sin(Math.PI * q.t) ** .8;
+        const off = side * env * (gauge + 1.6 * Math.sin(q.t * Math.PI * 3 + s * 1.1 + side + k.length));
+        const c = centre(i);
+        i ? ctx.lineTo(c[0] + q.normal[0] * off, c[1] + q.normal[1] * off) : ctx.moveTo(c[0], c[1]);
       }
-      ctx.strokeStyle = col; ctx.lineWidth = n ? 1.2 : 1.7; ctx.shadowColor = col; ctx.shadowBlur = 8;
-      ctx.globalAlpha = (.85 - n * .15) * (.7 + .3 * Math.sin(s * 3 + n * 2)) * energy;
-      ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.globalAlpha = .38; ctx.lineWidth = 1; ctx.stroke();
     }
-    // Сгустки: яркие точки, которые плывут по нитям.
-    for (let n = 0; n < 2 * strands; n++) {
-      const t = ((s * (.08 + n * .017) + n * .37) % 1), i = Math.round(t * 80), q = points[i], env = Math.sin(Math.PI * t);
-      const c = centre(i), off = env * 7 * Math.sin(s * 2 + n);
-      ctx.globalAlpha = env * energy; ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 16;
-      ctx.beginPath(); ctx.arc(c[0] + q.normal[0] * off, c[1] + q.normal[1] * off, 2.6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.globalAlpha *= .8; ctx.beginPath(); ctx.arc(c[0] + q.normal[0] * off, c[1] + q.normal[1] * off, 1.1, 0, Math.PI * 2); ctx.fill();
+    // Шпалы: короткие поперечные штрихи, бегут от компьютера к интернету со скоростью трафика.
+    const pace = .03 + Math.min(.09, Math.log10(kb + 1) * .025), gap = 1 / 26;
+    ctx.globalAlpha = .55 * (.6 + scale * .4); ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let t0 = ((s * pace) % gap); t0 < 1; t0 += gap) {
+      const i = Math.round(t0 * 80), q = points[i], env = Math.sin(Math.PI * q.t) ** .8;
+      if (env < .2) continue;
+      const c = centre(i), w = env * (gauge - 1);
+      ctx.moveTo(c[0] - q.normal[0] * w, c[1] - q.normal[1] * w);
+      ctx.lineTo(c[0] + q.normal[0] * w, c[1] + q.normal[1] * w);
     }
+    ctx.stroke();
     ctx.restore();
   }
   const pulses = [];
