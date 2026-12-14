@@ -1,0 +1,113 @@
+/* Naivka 2.41 — меньше слов: стартовый экран с одной большой кнопкой и подписи-значки.
+   «Подписи: полностью» в настройках (data-labels="full") возвращает прежние надписи. */
+
+/* ---------- Стартовый экран: пока не подключено, на главной только кнопка ---------- */
+#main:has(> .stage-inner.home-launch) { display: grid; }
+.stage-inner.home-launch { box-sizing: border-box; display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 22px; min-height: 100%; padding-top: 24px; padding-bottom: 48px; }
+.stage-inner.home-launch > :is(#homePulse, #lanesCard, #liveCol, .live-col, #homeIdle, .stage-controls, .stage-tiles, #stageReady, .home-parameters) { display: none !important; }
+.stage-inner.home-launch > #notices { order: 3; width: min(640px, 100%); }
+.stage-inner.home-launch > #notices:empty { display: none; }
+.stage-inner.home-launch > .home-pins { order: 4; width: min(640px, 100%); }
+:root body .stage-inner.home-launch > .stage-head { order: 1; display: flex; flex-direction: column; align-items: center; gap: 18px; flex: none; width: auto; min-height: 0;
+  padding: 0; margin: 0; border: 0 !important; background: none !important; box-shadow: none !important; overflow: visible !important; animation: launch-in .7s var(--ease-out, ease) both; }
+:root body .stage-inner.home-launch > .stage-head::before,
+:root body .stage-inner.home-launch > .stage-head::after { display: none !important; }
+@keyframes launch-in { from { opacity: 0; transform: scale(.92); } }
+.home-launch .stage-head > .home-actions { order: 1; display: grid; place-items: center; margin: 0; }
+.home-launch .stage-head > .stage-status { order: 2; display: block; flex: none; text-align: center; min-width: 0; }
+.home-launch .stage-head > .home-server { order: 3; flex: none; min-width: 0; width: auto; border: 0 !important; padding: 0 !important; align-items: center; }
+.home-launch .stage-status > :is(.home-eyebrow, .sub), .home-launch .home-led, .home-launch .stage-status::before,
+.home-launch .home-server > :is(.home-eyebrow, label, .home-server-link), .home-launch #sysLine { display: none !important; }
+.home-launch .home-state { display: block !important; margin: 0; }
+.home-launch .status-title { font-size: 15px !important; font-weight: 500 !important; letter-spacing: .02em !important; color: var(--muted); text-transform: none; }
+.home-launch .status-title::before { display: none; }
+body[data-state="off"] .home-launch .status-title { display: none; }
+body:is([data-state="err"], [data-state="blocked"]) .home-launch .status-title { color: var(--danger); }
+.home-launch .home-server select { width: auto; min-width: 180px; max-width: 280px; text-align: center; text-align-last: center; border-radius: 999px; padding-left: 18px; font-size: 14px; }
+:root:is([data-skin="gold"], [data-skin="blocks"]) .home-launch .home-server select { border-radius: 0; }
+
+/* Кнопка — плоский диск с гравированным кольцом, вокруг шкала делений, как у ручки прибора.
+   Наведение — деления окрашиваются по кругу; подключение — по шкале бежит метка. Без свечения. */
+.home-launch .stage-head > .home-actions > * { grid-area: 1 / 1; }
+.home-launch .btn.home-connect { --size: clamp(132px, 22vmin, 184px); width: var(--size); height: var(--size) !important; min-height: var(--size) !important; max-height: none !important; min-width: var(--size) !important; max-width: var(--size) !important; flex: none; aspect-ratio: 1; padding: 0 !important; border-radius: 50% !important; font-size: 0 !important;
+  overflow: visible !important; position: relative; z-index: 1; border: 0; color: var(--on-accent); background: var(--tunnel);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, #000 18%, transparent), 0 2px 0 color-mix(in srgb, #000 22%, transparent);
+  transition: transform .3s var(--ease-out, ease), background-color .3s; }
+.home-launch .btn.home-connect:hover:not(:disabled) { transform: scale(1.03); }
+.home-launch .btn.home-connect:active:not(:disabled) { transform: scale(.97); box-shadow: inset 0 2px 0 color-mix(in srgb, #000 18%, transparent); }
+.home-launch .btn.home-connect:disabled { opacity: 1; cursor: progress; }
+.home-launch .btn.home-connect::before { content: ""; position: absolute; inset: 32%; background: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat;
+  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M12 2.5v9'/%3E%3Cpath d='M6 6.2a8.2 8.2 0 1 0 12 0'/%3E%3C/svg%3E"); }
+.home-launch .btn.home-connect[data-kind="add"]::before {
+  --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M12 4v16M4 12h16'/%3E%3C/svg%3E"); }
+/* Гравировка: тонкое кольцо внутри диска. */
+.home-launch .btn.home-connect::after { content: "" !important; position: absolute; inset: 9px; border-radius: 50%; pointer-events: none; animation: none !important;
+  background: none !important; border: 1.5px solid color-mix(in srgb, var(--on-accent) 22%, transparent); }
+body:is([data-state="err"], [data-state="blocked"]) .home-launch .btn.home-connect { background: var(--danger); }
+body:is([data-state="wait"], [data-state="revive"]) .home-launch .btn.home-connect { background: color-mix(in srgb, var(--tunnel) 70%, var(--surface)); }
+
+.launch-dial { display: none; }
+.home-launch .launch-dial { display: block; width: calc(var(--dial, 184px) + 60px); height: calc(var(--dial, 184px) + 60px); pointer-events: none; overflow: visible; }
+.home-launch .home-actions { --dial: clamp(132px, 22vmin, 184px); }
+.launch-dial line { stroke: var(--line); stroke-width: 1.6; stroke-linecap: round; transition: stroke .25s; transition-delay: calc(var(--i) * 5ms); }
+.launch-dial line.major { stroke: var(--faint); stroke-width: 2; }
+.launch-dial .dial-index { fill: var(--tunnel); }
+.home-actions:has(.home-connect:hover:not(:disabled)) .launch-dial line { stroke: var(--tunnel); }
+body:is([data-state="err"], [data-state="blocked"]) .launch-dial line { stroke: color-mix(in srgb, var(--danger) 55%, var(--line)); }
+body:is([data-state="err"], [data-state="blocked"]) .launch-dial .dial-index { fill: var(--danger); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-effects="off"]) body:is([data-state="wait"], [data-state="revive"]) .launch-dial line { animation: dial-sweep 1.44s linear infinite; animation-delay: calc(var(--i) * 20ms - 1.44s); }
+}
+@keyframes dial-sweep { 0% { stroke: var(--tunnel); } 35%, 100% { stroke: var(--line); } }
+:root[data-skin="gold"] .home-launch .btn.home-connect { border-radius: 0 !important; transform: rotate(45deg) scale(.78); }
+:root[data-skin="gold"] .home-launch .btn.home-connect::before { transform: rotate(-45deg); }
+:root[data-skin="gold"] .home-launch .btn.home-connect::after { border-radius: 0; }
+:root[data-skin="gold"] .home-launch .btn.home-connect:hover:not(:disabled) { transform: rotate(45deg) scale(.8); }
+:root[data-skin="blocks"] .home-launch .btn.home-connect { border-radius: 0 !important; clip-path: polygon(0 12%, 6% 12%, 6% 6%, 12% 6%, 12% 0, 88% 0, 88% 6%, 94% 6%, 94% 12%, 100% 12%, 100% 88%, 94% 88%, 94% 94%, 88% 94%, 88% 100%, 12% 100%, 12% 94%, 6% 94%, 6% 88%, 0 88%);
+  box-shadow: inset 0 -10px color-mix(in srgb, #000 25%, var(--tunnel)); }
+:root[data-skin="blocks"] .home-launch .btn.home-connect::after, :root[data-skin="blocks"] .launch-dial { display: none; }
+:root[data-skin="blocks"] .launch-dial line { transition-timing-function: steps(2); }
+
+/* ---------- Меньше подписей ---------- */
+/* Меню — только значки; название раздела всплывает рядом при наведении. */
+@media (min-width: 901px) {
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .sidebar { width: 72px; padding-left: 10px; padding-right: 10px; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) :is(.brand span, .nav-label, .feedback span, .nav-key, .petal) { display: none !important; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .rail::before, :root[data-labels="minimal"]:not([data-nav="wheel"]) .rail::after { display: none !important; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-item { display: flex !important; justify-content: center; padding: 0 !important; grid-template-columns: 1fr; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-ic { width: 21px; height: 21px; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .brand { justify-content: center; padding: 6px 0; margin: 0; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .feedback { justify-content: center; padding: 0 !important; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .side-foot > .pet:not(.free) { width: 50px; height: 66px; margin-left: 0; }
+  :root[data-labels="minimal"]:not([data-nav="wheel"]) .nav-badge { position: absolute; top: 6px; right: 8px; }
+}
+.lean-tip { position: fixed; z-index: 90; pointer-events: none; padding: 6px 10px; border-radius: 8px; font: 500 12.5px/1.3 var(--font); white-space: nowrap;
+  background: var(--ink); color: var(--on-ink, var(--bg)); box-shadow: 0 8px 24px -8px rgba(0, 0, 0, .5); opacity: 0; transform: translateX(-4px); transition: opacity .15s, transform .2s var(--ease-out, ease); }
+.lean-tip.show { opacity: 1; transform: none; }
+:root:is([data-skin="gold"], [data-skin="blocks"]) .lean-tip { border-radius: 0; }
+
+/* Главная: кнопки — значками. */
+:root[data-labels="minimal"] #homeAddress > span, :root[data-labels="minimal"] .home-pulse .metric-off { display: none; }
+:root[data-labels="minimal"] :is(#diagramExpand, .home-pulse > .btn:last-child, .stage-help, .home-compact-choice) { font-size: 0 !important; gap: 0; width: var(--control-height, 36px); padding: 0 !important; }
+:root[data-labels="minimal"] :is(#diagramExpand, .home-pulse > .btn:last-child, .stage-help, .home-compact-choice)::before { content: ""; width: 17px; height: 17px; background: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+:root[data-labels="minimal"] #diagramExpand::before { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'/%3E%3C/svg%3E"); }
+:root[data-labels="minimal"] #diagramExpand[aria-expanded="true"]::before { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5'/%3E%3C/svg%3E"); }
+:root[data-labels="minimal"] .home-pulse > .btn:last-child::before, :root[data-labels="minimal"] .home-compact-choice::before { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='4' width='7' height='7' rx='1.5'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1.5'/%3E%3C/svg%3E"); }
+:root[data-labels="minimal"] .stage-help::before { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 12h4l3-8 4 16 3-8h4'/%3E%3C/svg%3E"); }
+:root[data-labels="minimal"] .home-parameters > summary { font-size: 12.5px; }
+
+/* Разделы: пояснения спрятаны за значком «i» рядом с заголовком. */
+:root[data-labels="minimal"] .lean-hint:not(.lean-show) { display: none !important; }
+.lean-info { display: none; }
+:root[data-labels="minimal"] .lean-info { display: inline-grid; place-items: center; vertical-align: middle; width: 20px; height: 20px; margin-left: 8px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--line); background: none; color: var(--muted); font: 600 11px/1 var(--font); cursor: pointer; flex: none; transition: color .2s, border-color .2s, background-color .2s, transform .25s var(--ease-spring, ease); }
+:root[data-labels="minimal"] .lean-info:hover { color: var(--ink); border-color: var(--faint); transform: scale(1.1); }
+:root[data-labels="minimal"] .lean-info[aria-expanded="true"] { color: var(--on-accent); background: var(--tunnel); border-color: var(--tunnel); }
+:root:is([data-skin="gold"], [data-skin="blocks"]) .lean-info { border-radius: 0; }
+.lean-hint.lean-show { animation: rise .3s var(--ease-out, ease) both; }
+
+/* Точечно: строки-пояснения и подписи полей, которые понятны по значкам и спискам. */
+:root[data-labels="minimal"] :is(#serverOrderHint, .scard.wide > .scard-sub, .theme-tile > small, .settings-action p.hint) { display: none !important; }
+:root[data-labels="minimal"] .server-sort-field > span { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

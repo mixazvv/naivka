@@ -3161,6 +3161,7 @@ function viewOwn() {
   const proto = (name, what) => h('div', { class: 'own-proto', role: 'listitem' }, h('b', null, name), h('span', null, what));
   return h('div', { class: 'view' },
     h('h1', null, 'Свой сервер'),
+    h('div', { id: 'ownSummary' }),
     h('p', { class: 'sub' }, 'Naivka сама поставит протоколы и панель управления на ваш VPS по SSH (Debian или Ubuntu) и добавит готовые серверы в список.'),
     h('div', { class: 'card own-hero' },
       h('div', { class: 'own-protos', role: 'list' },
@@ -3250,7 +3251,7 @@ function hostCard(o) {
           friendsCall(o, { action: 'remove', fid: f.id }, `${f.name}: вход удалён`);
         } }, 'Удалить'))));
   }))));
-  return h('div', { class: 'card friends-card' }, head, body);
+  return h('div', { class: 'card friends-card' }, head, h('div', { class: 'own-status', 'data-host': o.id }), body);
 }
 
 // friendsCall — команда серверу; без открытого соединения сначала спросит пароль или ключ SSH.
@@ -4204,12 +4205,13 @@ function petGamesSettings(){
 function experienceSettings() {
   S.experience ||= { effects: 'balanced', sound: 'off', volume: 20, atmosphere: 'off' };
   const choose = (key, title, values) => h('label', { class: 'field' }, h('span', null, title),
-    h('select', { 'aria-label': title, onchange: e => { S.experience[key] = e.target.value; window.NaivkaExperience.configure(S.experience); if(typeof WorkspaceUI!=='undefined')WorkspaceUI.apply(); save(); } },
+    h('select', { 'aria-label': title, onchange: e => { S.experience[key] = e.target.value; window.NaivkaExperience.configure(S.experience); if(typeof WorkspaceUI!=='undefined')WorkspaceUI.apply(); window.NaivkaLean?.refresh(); save(); } },
       values.map(([value, text]) => h('option', { value, selected: S.experience[key] === value }, text))));
   return h('div', null,
     window.InterfacePolish?.settings(),
     choose('home', 'Главная страница', [['compact','Компактная'],['full','Полная']]),
     choose('diagram', 'Схема маршрутов', [['branches','Ветви'],['orbit','Орбита'],['tree','Дерево']]),
+    choose('labels', 'Подписи', [['minimal','Минимум: значки'],['full','Полностью']]),
     choose('effects', 'Интенсивность эффектов', [['off','Выкл.'],['low','Минимум'],['balanced','Баланс'],['full','Полный']]),
     choose('sound', 'Звуковая тема', [['off','Без звука'],['quiet','Тихий'],['digital','Цифровой'],['retro','Ретро']]),
     h('label', { class: 'field' }, h('span', null, 'Громкость'), h('input', { type:'range', min:0, max:100, value:S.experience.volume, 'aria-label':'Громкость', oninput:e=>{ S.experience.volume=Number(e.target.value); window.NaivkaExperience.configure(S.experience); save(); } })),

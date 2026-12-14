@@ -183,6 +183,7 @@ type ExperienceSettings struct {
 	Sound          string   `json:"sound"`
 	Volume         int      `json:"volume"`
 	Atmosphere     string   `json:"atmosphere"`
+	Labels         string   `json:"labels"`
 }
 
 func (e *ExperienceSettings) normalize() {
@@ -238,6 +239,9 @@ func (e *ExperienceSettings) normalize() {
 	case "off", "auto", "morning", "day", "evening", "night":
 	default:
 		e.Atmosphere = "off"
+	}
+	if e.Labels != "full" {
+		e.Labels = "minimal"
 	}
 	if e.Volume < 0 {
 		e.Volume = 0
@@ -333,7 +337,7 @@ type Settings struct {
 
 func DefaultSettings() *Settings {
 	return &Settings{
-		Experience:      ExperienceSettings{Diagram: "branches", Effects: "balanced", Sound: "off", Volume: 20, Atmosphere: "off"},
+		Experience:      ExperienceSettings{Diagram: "branches", Effects: "balanced", Sound: "off", Volume: 20, Atmosphere: "off", Labels: "minimal"},
 		Servers:         []Server{},
 		Selected:        "auto",
 		Mode:            "proxy",

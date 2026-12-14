@@ -1,0 +1,148 @@
+/* Naivka 2.41 — движение и «живой» главный экран.
+   Всё движение выключается настройкой «Эффекты → Выкл.» и системным «уменьшить движение»
+   (experience.css гасит анимации при data-effects="off"). Минимум — только короткие переходы,
+   Баланс и Полный — плюс появление разделов, вращение меток и бегунок меню.
+   Стиль — «инженерный чертёж»: плоские цвета, тонкие линии, деления как на приборе. Без свечения и размытий. */
+:root { --ease-out: cubic-bezier(.16, 1, .3, 1); --ease-spring: cubic-bezier(.34, 1.56, .64, 1); --st: var(--faint); }
+body[data-state="on"] { --st: var(--tunnel); }
+body:is([data-state="wait"], [data-state="revive"]) { --st: var(--warn); }
+body:is([data-state="err"], [data-state="blocked"]) { --st: var(--danger); }
+
+/* ---------- Главный экран: шапка подключения ---------- */
+.home-calm .stage-head { position: relative; isolation: isolate; overflow: hidden; min-height: 112px; transition: border-color .5s, box-shadow .5s; }
+:root:not([data-skin="blocks"]):not([data-skin="gold"]) body[data-state="on"] .home-calm .stage-head { border-color: color-mix(in srgb, var(--tunnel) 45%, var(--line)); }
+
+/* Статус — крупный круглый индикатор слева, текст справа. */
+.home-calm .stage-status { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: center; position: relative; }
+.home-calm .stage-status > .home-eyebrow { grid-column: 2; grid-row: 1; }
+.home-calm .home-state { display: contents; }
+.home-calm .home-state > .status-title { grid-column: 2; grid-row: 2; margin-top: 2px; }
+.home-calm .stage-status > .sub { grid-column: 2; grid-row: 3; margin-left: 0 !important; }
+.home-calm .home-led { grid-column: 1; grid-row: 1 / span 3; position: relative; width: 48px; height: 48px; margin: 6px; border-radius: 50%;
+  background: var(--st); box-shadow: none; transition: background-color .35s; }
+body[data-state="off"] .home-calm .home-led { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
+/* Значок внутри индикатора: щит при защите, «выкл» без неё, часы при подключении. */
+.home-calm .home-led::before { content: ""; position: absolute; inset: 15px; background: var(--on-accent);
+  -webkit-mask: var(--led-ic) center / contain no-repeat; mask: var(--led-ic) center / contain no-repeat;
+  --led-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z'/%3E%3Cpath d='M9 12l2 2 4-4'/%3E%3C/svg%3E"); }
+body[data-state="off"] .home-calm .home-led::before { background: var(--muted);
+  --led-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 3v8'/%3E%3Cpath d='M6.3 7.3a8 8 0 1 0 11.4 0'/%3E%3C/svg%3E"); }
+body:is([data-state="wait"], [data-state="revive"]) .home-calm .home-led::before {
+  --led-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 3a9 9 0 1 0 9 9'/%3E%3C/svg%3E"); }
+body:is([data-state="err"], [data-state="blocked"]) .home-calm .home-led::before {
+  --led-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M12 7v6M12 17v.5'/%3E%3C/svg%3E"); }
+/* Пунктирное кольцо, как метка на карте; при подключении медленно поворачивается. */
+.home-calm .home-led::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; border: 1.5px dashed color-mix(in srgb, var(--st) 70%, transparent); pointer-events: none; transition: border-color .35s; }
+body[data-state="off"] .home-calm .home-led::after { border-color: var(--line); }
+.home-calm .status-title { font-size: clamp(24px, 2.9vw, 38px); letter-spacing: -.025em; }
+.home-calm .btn.primary.home-connect { min-height: 46px; padding: 0 26px; font-size: 15px; border-radius: 999px; position: relative; overflow: hidden; }
+:root:is([data-skin="gold"], [data-skin="blocks"]) .home-calm .btn.primary.home-connect { border-radius: 0; }
+:root:is([data-skin="gold"], [data-skin="blocks"]) .home-calm .home-led { border-radius: 0; }
+:root[data-skin="blocks"] .home-calm .home-led { clip-path: var(--px-r, none); box-shadow: inset 0 -5px color-mix(in srgb, #000 25%, var(--st)); }
+:root[data-skin="blocks"] body[data-state="off"] .home-calm .home-led { background: #39342C; }
+:root[data-skin="blocks"] .home-calm .home-led::after { display: none; }
+:root[data-skin="gold"] .home-calm .home-led { transform: rotate(45deg) scale(.82); }
+:root[data-skin="gold"] .home-calm .home-led::before { transform: rotate(-45deg); }
+:root[data-skin="gold"] .home-calm .home-led::after { border-radius: 0; }
+
+/* Полоса скорости: отдельные «пилюли» вместо сплошной строки. */
+:root:not([data-skin="blocks"]) .home-calm .home-pulse { gap: 8px; }
+:root:not([data-skin="blocks"]) .home-calm #homeMetrics > span:not(.metric-off) { padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
+:root[data-skin="gold"] .home-calm #homeMetrics > span:not(.metric-off) { border-radius: 0; }
+body[data-state="on"] .home-calm #homeMetrics .metric-download { box-shadow: inset 0 -2px var(--tunnel); }
+/* Цифры — моноширинные, как на приборе: не прыгают при смене значений. */
+:root:not([data-skin="blocks"]) .home-calm #homeMetrics .metric-part > span:last-child { font-family: var(--mono); font-size: 12px; letter-spacing: -.01em; }
+
+/* Схема и «Сейчас»: тонкая цветная кромка, когда трафик идёт. */
+:root:not([data-skin="blocks"]):not([data-skin="gold"]) body[data-state="on"] .home-calm :is(.lanes-stage, .live-col) {
+  border-color: color-mix(in srgb, var(--tunnel) 22%, var(--line)); transition: border-color .6s; }
+
+/* ---------- Меню: «бегунок» под текущим разделом ---------- */
+.nav-glider { position: absolute; z-index: 0; left: 0; top: 0; pointer-events: none; opacity: 0;
+  transition: transform .42s var(--ease-out), height .3s var(--ease-out), width .3s var(--ease-out), opacity .2s; }
+.rail.glide .nav-glider { opacity: 1; }
+.rail.glide .nav-item { transition: color .2s !important; }
+.rail.glide.glide-on .nav-item[aria-current="page"] { background: transparent !important; box-shadow: none !important; }
+:root[data-skin="blocks"] .nav-glider { transition-timing-function: steps(4, end); }
+:root[data-nav="wheel"] .nav-glider { display: none; }
+.nav-item .nav-ic { transition: transform .25s var(--ease-spring); }
+.nav-item:hover .nav-ic { transform: translateX(2px) scale(1.08); }
+.nav-item[aria-current="page"] .nav-ic { animation: nav-ic-pop .45s var(--ease-spring); }
+@keyframes nav-ic-pop { 40% { transform: scale(1.25) rotate(-6deg); } }
+
+/* ---------- Кнопки: нажатие, волна от точки щелчка ---------- */
+.btn, .nav-item, .scard, .tile, .feedback, .drawer-close { -webkit-tap-highlight-color: transparent; }
+.btn { transition: transform .18s var(--ease-out), background-color .2s, border-color .2s, color .2s, box-shadow .25s, filter .2s; }
+.btn:active:not(:disabled) { transform: scale(.965); }
+.btn.primary { position: relative; }
+.fx-ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(0); width: var(--r); height: var(--r);
+  background: currentColor; opacity: .22; animation: ripple .6s var(--ease-out) forwards; }
+@keyframes ripple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+.fx-host { position: relative; overflow: hidden; }
+.drawer-close { transition: transform .3s var(--ease-spring), color .2s, border-color .2s; }
+.drawer-close:hover { transform: rotate(90deg); }
+
+/* Подключение идёт: по кнопке бегут косые штрихи, как на чертеже. */
+body:is([data-state="wait"], [data-state="revive"]) .home-calm:not(.home-launch) .btn.primary.home-connect { background-image: repeating-linear-gradient(-45deg, transparent 0 7px, color-mix(in srgb, #000 12%, transparent) 7px 14px); background-size: 20px 20px; animation: hatch .8s linear infinite; }
+@keyframes hatch { to { background-position: 20px 0; } }
+
+/* ---------- Разделы: панель выезжает, содержимое появляется по очереди ---------- */
+.drawer { transition: transform .5s var(--ease-out), opacity .25s; transform: translateX(64px) scale(.985); transform-origin: right center; }
+.drawer.open { transform: none; }
+:root[data-skin="blocks"] .drawer { transition-timing-function: steps(5, end), linear; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes rise-x { from { opacity: 0; transform: translateX(-10px); } }
+@keyframes pop { from { opacity: 0; transform: scale(.94); } }
+.fx-enter { animation: rise .55s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
+.fx-enter-row { animation: rise-x .45s var(--ease-out) both; animation-delay: calc(80ms + var(--i, 0) * 35ms); }
+:root[data-skin="blocks"] :is(.fx-enter, .fx-enter-row) { animation-timing-function: steps(4, end); }
+
+/* ---------- Карточки ---------- */
+.card, .set-card, .tile, .scard, .fact { transition: transform .3s var(--ease-out), box-shadow .3s, border-color .25s, background-color .25s; }
+:root:not([data-skin="blocks"]) .tile:hover { transform: translateY(-2px); }
+
+/* Значения задержки: столбики вырастают. */
+.bars i, .sig i { transition: height .4s var(--ease-out), background-color .3s; }
+
+/* ---------- Уведомление внизу ---------- */
+.toast { transition: opacity .25s, transform .45s var(--ease-spring); transform: translateX(-50%) translateY(24px) scale(.96); }
+.toast.show { transform: translateX(-50%); }
+
+
+/* Подключились: рамка шапки один раз «прочерчивается» цветом состояния. */
+.home-calm .stage-head.fx-flash { animation: flash .9s var(--ease-out); }
+@keyframes flash { from { border-color: var(--st); } }
+.home-calm .stage-head.fx-shake { animation: shake .45s; }
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.fx-tick { animation: tick .35s var(--ease-out); }
+@keyframes tick { from { opacity: .35; transform: translateY(-4px); } }
+
+/* Анимации с повтором — только «Баланс» и «Полный». */
+@media (prefers-reduced-motion: no-preference) {
+  :root:is([data-effects="balanced"], [data-effects="full"]) body[data-state="on"] .home-calm .home-led::after { animation: spin 24s linear infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) body:is([data-state="wait"], [data-state="revive"]) .home-calm .home-led::after { animation: spin 3s linear infinite; }
+  :root:is([data-effects="balanced"], [data-effects="full"]) body:is([data-state="wait"], [data-state="revive"]) .home-calm .home-led::before { animation: spin 1s linear infinite; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+:root[data-skin="gold"] .home-calm .home-led::after { animation: none !important; }
+:root[data-effects="low"] :is(.fx-enter, .fx-enter-row) { animation-duration: .2s; animation-delay: 0s; transform: none; }
+
+/* Темы с особыми индикаторами: «Пиксели» — квадратный блок, золото — ромб. */
+:root[data-skin="blocks"] .home-calm .home-led { width: 50px; height: 50px; border-radius: 0; }
+:root[data-skin="gold"] .home-calm .home-led { border-radius: 0; }
+:root .home-calm .status-title { font-size: clamp(24px, 2.9vw, 38px); }
+:root[data-skin="blocks"] .home-calm .status-title { font-size: clamp(22px, 2.4vw, 30px); }
+
+/* ---------- Меню — отдельная плавающая панель ---------- */
+@media (min-width: 901px) {
+  :root:not([data-skin="blocks"]):not([data-skin="gold"]) .sidebar { margin: 10px 0 10px 10px; border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: none; }
+  :root:not([data-skin="blocks"]):not([data-skin="gold"]) .stage-wrap { margin-left: 0; }
+}
+
+/* ---------- Без неона: старые подсветки заменены плоскими ---------- */
+:root:not([data-skin="blocks"]) body[data-state="on"] .lanes-box.branches .power,
+:root:not([data-skin="blocks"]) body.zapret-only[data-state="on"] .lanes-box.branches .power { filter: none; }
+:root:not([data-skin="blocks"]) .leg-dot { box-shadow: none; }
+:root:not([data-skin="blocks"]):not([data-skin="gold"]) .scard.sel { box-shadow: 0 0 0 1px var(--tunnel); }
+@keyframes swapLine { 0% { opacity: .4; } 100% { opacity: 1; } }

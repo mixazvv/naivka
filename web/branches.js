@@ -528,6 +528,62 @@ const Branches = (() => {
       }
     }
   }
+  // «Рельсы»: по бокам живой ветки — две тонкие линии, которые чуть покачиваются (концы у узлов
+  // неподвижны), а по ветке бегут короткие поперечные штрихи — как поезд на схеме. Без свечения:
+  // чёткие линии того же цвета. Только при подключении и включённых эффектах.
+  function drawPlasma(k, time) {
+    const b = br[k], scale = window.NaivkaExperience?.scale ?? 1;
+    if (!b || b.grow < .98 || data.offline || !b.active || b.wilt || b.thin || data.phase !== 'on' || reduce() || !scale) return;
+    if (document.documentElement.dataset.skin === 'blocks') return;
+    if (focusRoute && focusRoute !== k) return;
+    const col = css(b.color, time), { points } = curveSamples(k), s = time / 1000;
+    const kb = Math.max(0, b.speed) / 1024, gauge = 5 + Math.min(2.5, Math.log2(kb + 1) * .25);
+    const centre = (i) => { const q = points[i]; return [q.point[0], q.point[1] + b.droop * q.droop]; };
+    // Живая плазма без свечения: несколько жгутов переплетаются вокруг линии,
+    // по каждому бегут утолщения-сгустки, тонкие нити то отходят, то возвращаются.
+    // Обычное наложение, без размытия и теней — только плотный цвет с прозрачностью.
+    const pace = .05 + Math.min(.16, Math.log10(kb + 1) * .04), energy = .55 + scale * .45;
+    const n = points.length, seed = k.length * 1.7 + (k.charCodeAt(0) % 7);
+    const wob = (t, j, f) => Math.sin(t * 9.1 * f + s * (1.3 + j * .37) + seed + j * 2.1) * .55
+      + Math.sin(t * 17.3 * f - s * (.9 + j * .23) + j * 4.3) * .3
+      + Math.sin(t * 4.1 - s * .5 + j) * .45;
+    ctx.save();
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const strands = 3;
+    for (let j = 0; j < strands; j++) {
+      const L = new Array(n), R = new Array(n);
+      for (let i = 0; i < n; i++) {
+        const q = points[i], env = Math.sin(Math.PI * q.t) ** .9, c = centre(i);
+        const off = env * gauge * 1.9 * wob(q.t, j, 1);
+        // сгусток: гладкий горб, который ползёт по жгуту к интернету
+        const ph = (q.t * 3.2 - s * pace * 3.2 * (1 + j * .18) + j / strands) % 1;
+        const d = ((ph + 1) % 1) - .5, blob = Math.exp(-d * d * 26);
+        const w = env * (.8 + 4.2 * blob * energy) * (1 + .25 * Math.sin(s * 2 + j + q.t * 11));
+        L[i] = [c[0] + q.normal[0] * (off + w), c[1] + q.normal[1] * (off + w)];
+        R[i] = [c[0] + q.normal[0] * (off - w), c[1] + q.normal[1] * (off - w)];
+      }
+      ctx.beginPath();
+      ctx.moveTo(L[0][0], L[0][1]);
+      for (let i = 1; i < n; i++) ctx.lineTo(L[i][0], L[i][1]);
+      for (let i = n - 1; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+      ctx.closePath();
+      ctx.globalAlpha = (.3 + j * .08) * energy; ctx.fill();
+    }
+    // Нити: тонкие, с большим размахом, расходятся и снова сходятся с линией.
+    ctx.lineWidth = 1;
+    for (let j = 0; j < 2; j++) {
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const q = points[i], env = Math.sin(Math.PI * q.t) ** 1.2, c = centre(i);
+        const open = Math.max(0, Math.sin(q.t * Math.PI * 2 + s * (.7 + j * .4) + seed * j));
+        const off = env * (gauge * 2.6) * open * (j ? -1 : 1) * (.6 + .4 * wob(q.t, j + 3, .6));
+        const x = c[0] + q.normal[0] * off, y = c[1] + q.normal[1] * off;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.globalAlpha = .45 * energy; ctx.stroke();
+    }
+    ctx.restore();
+  }
   const pulses = [];
   function pulse(k, t = 0) {
     if (reduce()) return;
@@ -590,6 +646,7 @@ const Branches = (() => {
     const key = Object.keys(br).map(k => k + (br[k].grow > .6 ? 1 : 0)).join('');
     if (key !== growKey) { growKey = key; layout(); }
     if (dragging) drawBands(time);
+    for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawPlasma(k, time);
     for (const k of ['tg', 'zapret', 'proxy', 'direct']) drawBranch(k, time);
     drawPulses(time);
     cutHoles();

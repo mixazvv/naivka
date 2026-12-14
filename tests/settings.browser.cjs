@@ -308,6 +308,8 @@ const server = http.createServer(async (req, res) => {
       await scaled.locator('.settings-category-select').evaluate(e => { e.value = 'Перехват трафика'; e.dispatchEvent(new Event('change')); });
       await scaled.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
       await scaled.evaluate(async () => { await document.fonts.ready; });
+      // Появление разделов анимировано: мерить после того, как конечные анимации доиграли.
+      await scaled.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().endTime !== Infinity).map(a => a.finished.catch(() => {}))));
       const points = await scaled.locator('.choices .settings-control').evaluateAll(es => es.map(e => {
         const r = e.getBoundingClientRect(), radio = e.querySelector('input').getBoundingClientRect(), info = e.querySelector('.settings-info').getBoundingClientRect();
         return [r.height, radio.x, info.x];
