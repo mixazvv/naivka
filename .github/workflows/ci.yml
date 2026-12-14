@@ -111,6 +111,10 @@ jobs:
           node tests/reliability.browser.cjs || ui_exit_status=1
           node tests/server-list.browser.cjs || ui_exit_status=1
           node tests/quick-actions.browser.cjs || ui_exit_status=1
+          node tests/pet.browser.cjs || ui_exit_status=1
+          node tests/pet-behavior.browser.cjs || ui_exit_status=1
+          node tests/experience.browser.cjs || ui_exit_status=1
+          node tests/repair.browser.cjs || ui_exit_status=1
           exit "$ui_exit_status"
 
       - name: Checkbox card previews

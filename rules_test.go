@@ -79,15 +79,6 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
-func geoProviderNamed(name string) geoProvider {
-	for _, p := range geoProviders {
-		if p.name == name {
-			return p
-		}
-	}
-	panic("нет провайдера " + name)
-}
-
 // Все сервисы — только по HTTPS: адреса серверов не должны идти открытым текстом.
 func TestGeoProvidersHTTPSOnly(t *testing.T) {
 	for _, p := range geoProviders {

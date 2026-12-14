@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # Only for Naivka-managed, running Debian packages. Never accept a URL or version.
 set -eu
 export LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin DEBIAN_FRONTEND=noninteractive
