@@ -740,7 +740,7 @@ function buildNotices() {
   const out = [];
   const up = appUpdateNotice();
   if (up) out.push(up);
-  if (!S.servers.length && !zapretOnly()) out.push(notice('info', 'Сначала добавьте сервер.', h('button', { class: 'btn small', onclick: () => go('servers') }, 'Добавить сервер')));
+  // Без серверов подсказку даёт сама панель подключения («Добавить сервер») и карточка под ней.
   if (!ST.core.present) out.push(notice('warn', 'Ядро sing-box ещё не скачано.', h('button', { class: 'btn small', onclick: () => go('settings') }, 'Перейти к загрузке')));
   if (ST.core.present && !ST.core.checking && !ST.core.naive && S.servers.some(x => x.type === 'naive' && (x.uot || !externalReady('naive')))) {
     out.push(notice('warn', 'Эта сборка ядра не поддерживает Naive (так бывает на Windows 7) — будут работать серверы остальных протоколов (Reality, Hysteria2 и другие).'));

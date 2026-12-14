@@ -20,7 +20,7 @@ window.InterfacePolish=(()=>{
   const d=openDialog(h('h2',null,'Закреплённые программы'),h('p',{class:'hint'},'До 12 программ. Закрепление не меняет маршруты и не запускает программу. Для другой программы введите имя её процесса, без пути.'),list,h('div',{class:'row mt'},input,add),h('div',{class:'row end mt'},h('button',{class:'btn',onclick:()=>d.close()},'Готово')));draw();
  }
  function mount(root){
-  const idle=h('section',{class:'home-idle-card',id:'homeIdle'},h('div',{class:'idle-computer','aria-hidden':'true'},svgIcon('pc')),h('div',null,h('h3',null,'Готово к подключению'),h('p',{id:'idleServer',class:'hint'})),h('button',{class:'btn primary',id:'idleConnect'},'Подключить'));
+  const idle=h('section',{class:'home-idle-card',id:'homeIdle'},h('div',{class:'idle-computer','aria-hidden':'true'},svgIcon('pc')),h('div',null,h('h3',{id:'idleTitle'},'Готово к подключению'),h('p',{id:'idleServer',class:'hint'})),h('button',{class:'btn primary',id:'idleConnect'},'Подключить'));
   root.insertBefore(idle,root.querySelector('#lanesCard'));
   root.append(h('section',{class:'home-pins',id:'homePins'},h('div',{class:'row'},h('b',null,'Закреплённые программы'),h('button',{class:'btn small',onclick:managePins},'Настроить'),help('Маршрут программы','Закреплённая программа доступна даже без трафика. Нажмите на неё, чтобы выбрать маршрут. В режиме системного прокси видны только соединения, попавшие в Naivka; для перехвата остального трафика используется TUN.')),h('div',{class:'row',id:'pinnedPrograms'})));
   renderPins();status(phase());
@@ -30,8 +30,11 @@ window.InterfacePolish=(()=>{
  }
  function status(p){
   const root=document.querySelector('.stage-inner');if(!root)return;const idle=p==='off'&&!zapretOn()&&!tgOn();root.classList.toggle('home-idle',idle);
-  const label=document.querySelector('#idleServer');if(label&&S)label.textContent=S.servers.length||S.wl.enabled?'Выбран: '+currentServer().name:'Добавьте сервер в разделе «Серверы».';
-  const b=document.querySelector('#idleConnect');if(b){const missing=!S.servers.length&&!S.wl.enabled&&!zapretOnly();b.textContent=missing?'Добавить сервер':'Подключить';b.onclick=missing?()=>go('servers'):toggleConnect;b.disabled=busy;}
+  // Без серверов карточка не повторяет «Добавить сервер» из панели выше, а предлагает второй путь — свой VPS.
+  const missing=!!S&&!S.servers.length&&!S.wl.enabled&&!zapretOnly(),own=missing&&sectionOn('own');
+  const title=document.querySelector('#idleTitle');if(title)title.textContent=missing?'Серверов пока нет':'Готово к подключению';
+  const label=document.querySelector('#idleServer');if(label&&S)label.textContent=!missing?'Выбран: '+currentServer().name:own?'Вставьте ссылку naive+https:// или vless:// кнопкой «Добавить сервер» — или Naivka сама поставит сервер на ваш VPS.':'Добавьте сервер в разделе «Серверы».';
+  const b=document.querySelector('#idleConnect');if(b){b.textContent=own?'Поставить на свой VPS':missing?'Добавить сервер':'Подключить';b.classList.toggle('primary',!own);b.onclick=own?()=>go('own'):missing?()=>go('servers'):toggleConnect;b.disabled=busy;}
   renderPins();
  }
  let undoTimer=0;

@@ -207,3 +207,105 @@
   }
   :root[data-pereval] .drawer .view > .settings-topbar:first-child::after { content: none; }
 }
+
+/* ================= второй этап ================= */
+
+/* ---------- заголовки карточек ---------- */
+.card-head { align-items: center; margin-bottom: var(--sp-3); min-height: 28px; }
+.card-head h3 { font: 600 15px/1.3 var(--display); }
+:root[data-skin="gold"] .card-head h3 { font-family: var(--font); }
+.card-head small { font-size: 12px; }
+
+/* ---------- «Сводка» ---------- */
+.view.diagnostics .diag-nav { margin-bottom: var(--sp-4); }
+.view.diagnostics .grid-main { gap: var(--sp-3); }
+.view.diagnostics .grid-main + .grid-main { margin-top: var(--sp-3); }
+.view.diagnostics .facts { gap: var(--sp-4) var(--sp-5); }
+.view.diagnostics .fact {
+  padding: 10px 12px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+.view.diagnostics .fact b { font-size: 21px; }
+.view.diagnostics .fact > span { display: block; margin-top: 2px; }
+.view.diagnostics .empty { padding: 30px 10px; }
+
+/* ---------- правила ---------- */
+.view .sec-head { margin: var(--sp-8) 0 var(--sp-3); gap: var(--sp-2); }
+#ruleSearch { margin: var(--sp-3) 0 var(--sp-2); }
+#ruleSearch input { width: min(100%, 420px); }
+:root:not([data-skin]) .view .panel:has(> .table.rules) { padding: 4px; }
+.table.rules td { padding: 9px 12px; }
+.table.rules tr { transition: background-color .12s; }
+.table.rules tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.table.rules .cell-main { font-weight: 600; }
+.table.rules .cell-sub {
+  width: 1%; white-space: nowrap; color: var(--muted); font-size: 12px;
+}
+.table.rules .hits { color: var(--faint); font-variant-numeric: tabular-nums; }
+/* Куда идёт правило — цветная метка-переключатель в тон маршрута на схеме. */
+.tag-select {
+  --tone: var(--muted);
+  min-height: 26px; padding: 2px 26px 2px 10px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  font-weight: 600; font-size: 12.5px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%;
+  background-size: 4px 4px; background-repeat: no-repeat;
+  appearance: none; -webkit-appearance: none;
+}
+:root select.tag-select.proxy { --tone: var(--tunnel); background-color: var(--tunnel-soft); color: var(--tunnel); }
+:root select.tag-select.direct { --tone: var(--direct); background-color: var(--direct-soft); color: var(--direct); }
+:root select.tag-select.block { --tone: var(--danger); background-color: var(--danger-soft); color: var(--danger); }
+:root select.tag-select.zapret { --tone: var(--warn); background-color: var(--warn-soft); color: var(--warn); }
+:root select.tag-select option { color: var(--ink); background: var(--surface); }
+:root[data-skin] .tag-select { border-radius: 0; }
+
+/* Сворачиваемые группы параметров: стрелка вместо треугольника, заголовок крупнее. */
+.drawer .view:not(.settings-view) details.card > summary {
+  list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer;
+  font-weight: 600; min-height: 24px;
+}
+.drawer .view:not(.settings-view) details.card > summary::-webkit-details-marker { display: none; }
+.drawer .view:not(.settings-view) details.card > summary::before {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 2px;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s;
+}
+.drawer .view:not(.settings-view) details.card[open] > summary::before { transform: rotate(45deg); }
+.drawer .view:not(.settings-view) details.card > summary small { color: var(--muted); font-weight: 400; }
+.drawer .view:not(.settings-view) details.card[open] > summary { margin-bottom: var(--sp-3); }
+.drawer .view:not(.settings-view) details.card + details.card { margin-top: var(--sp-2); }
+
+/* Переключатели-плитки: выбранная плитка подсвечена, а не только галочка. */
+.drawer .view:not(.settings-view) .toggle-grid > .check { transition: border-color .15s, background-color .15s; }
+.drawer .view:not(.settings-view) .toggle-grid > .check:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
+:root:not([data-skin]) .drawer .view:not(.settings-view) .toggle-grid > .check:has(> input:checked) {
+  border-color: color-mix(in srgb, var(--tunnel) 45%, var(--line));
+  background: color-mix(in srgb, var(--tunnel) 6%, var(--raised));
+}
+
+/* ---------- «Свой сервер» ---------- */
+.own-proto { transition: border-color .15s; }
+.own-proto:hover { border-color: color-mix(in srgb, var(--ink) 20%, var(--line)); }
+
+/* ---------- сегменты ---------- */
+:root:not([data-skin]) .seg { border-radius: calc(var(--control-radius) + 2px); }
+:root:not([data-skin]) .seg button { border-radius: calc(var(--control-radius) - 1px); }
+
+/* ---------- боковое меню ----------
+   Нижние ссылки — тише и легче: без рамок, отделены от меню линией. */
+:root:not([data-skin]) .side-foot { gap: 2px; padding-top: var(--sp-3); border-top: 1px solid var(--hairline); }
+:root:not([data-skin]) .side-foot .feedback {
+  justify-content: flex-start; height: 32px; padding: 0 10px; border-color: transparent; font-size: 13px;
+}
+:root:not([data-skin]) .side-foot .feedback:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); border-color: transparent; }
+:root:not([data-skin]) .brand { margin-bottom: 2px; }
+
+/* ---------- главная, полный вид ----------
+   Панель режима — одна «док-строка» вместо полосы между двумя линиями; плитки — одной высоты. */
+:root:not([data-skin]) .home-calm:not(.home-compact):not(.home-custom) .stage-controls {
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface) 80%, transparent); justify-content: space-between;
+}
+.home-calm:not(.home-compact):not(.home-custom) .stage-tiles { margin-top: var(--sp-3); }
+.tile { min-height: 84px; }
+:root:not([data-skin]) .tile .tile-label, :root:not([data-skin]) .tile > small:first-child { letter-spacing: .06em; }
