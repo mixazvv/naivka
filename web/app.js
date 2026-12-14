@@ -1409,7 +1409,18 @@ function renderLanes() {
   });
   // Кнопка подключения стоит точно на месте узла «Компьютер».
   const lb = $('#lanesBox');
-  if (lb) { lb.style.setProperty('--pcx', (95 / W * 100) + '%'); lb.style.setProperty('--pcy', (Y0 / H * 100) + '%'); }
+  // Рисунок вписан в блок с полями (viewBox сохраняет пропорции), поэтому место узла считается
+  // по фактическому размеру SVG; проценты от блока — только пока его ещё не разложили.
+  const placePower = () => {
+    const svg = $('#lanesSvg svg.lanes');
+    if (!lb || !svg || !lb.isConnected) return;
+    const b = lb.getBoundingClientRect(), r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const k = Math.min(r.width / W, r.height / H);
+    lb.style.setProperty('--pcx', (r.left - b.left + (r.width - W * k) / 2 + 95 * k) + 'px');
+    lb.style.setProperty('--pcy', (r.top - b.top + (r.height - H * k) / 2 + Y0 * k) + 'px');
+  };
+  if (lb) { lb.style.setProperty('--pcx', (95 / W * 100) + '%'); lb.style.setProperty('--pcy', (Y0 / H * 100) + '%'); placePower(); requestAnimationFrame(placePower); }
   // Частицы продолжают бег по новой схеме с того же места.
   if (binds) {
     const layer = $('#lanesSvg .lane-pts');

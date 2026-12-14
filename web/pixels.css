@@ -48,7 +48,7 @@
 :root[data-skin="blocks"] :is(h2, h3) { letter-spacing: 0; color: var(--ink); }
 
 /* Светлая поверхность получает собственные читаемые цвета текста и состояний. */
-:root[data-skin="blocks"] :is(.card, .panel, .set-card, .scard, .tile, .preset, .choice, .stage-ready, .own-proto, dialog, .path-pop, .mini, .onb-core),
+:root[data-skin="blocks"] :is(.card, .panel, .set-card, .scard, .tile, .preset, .choice, .stage-ready, .own-proto, dialog, .path-pop, .mini, .onb-core, .live-col),
 :root[data-skin="blocks"] .home-calm .stage-head {
   --ink: #302A22; --muted: #655C4D; --faint: #897B66; --line: #A89577;
   --surface: #E8D9BC; --raised: #F5EAD4; --tunnel: #A64934; --tunnel-soft: #F2C5AE;
