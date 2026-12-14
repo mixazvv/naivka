@@ -47,7 +47,8 @@ body:is([data-state="err"], [data-state="blocked"]) .home-launch .status-title {
 body:is([data-state="err"], [data-state="blocked"]) .home-launch .btn.home-connect { background: var(--danger); }
 body:is([data-state="wait"], [data-state="revive"]) .home-launch .btn.home-connect { background: color-mix(in srgb, var(--tunnel) 70%, var(--surface)); }
 
-.launch-dial { width: calc(var(--dial, 184px) + 60px); height: calc(var(--dial, 184px) + 60px); pointer-events: none; overflow: visible; }
+.launch-dial { display: none; }
+.home-launch .launch-dial { display: block; width: calc(var(--dial, 184px) + 60px); height: calc(var(--dial, 184px) + 60px); pointer-events: none; overflow: visible; }
 .home-launch .home-actions { --dial: clamp(132px, 22vmin, 184px); }
 .launch-dial line { stroke: var(--line); stroke-width: 1.6; stroke-linecap: round; transition: stroke .25s; transition-delay: calc(var(--i) * 5ms); }
 .launch-dial line.major { stroke: var(--faint); stroke-width: 2; }

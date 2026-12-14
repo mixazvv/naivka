@@ -3161,6 +3161,7 @@ function viewOwn() {
   const proto = (name, what) => h('div', { class: 'own-proto', role: 'listitem' }, h('b', null, name), h('span', null, what));
   return h('div', { class: 'view' },
     h('h1', null, 'Свой сервер'),
+    h('div', { id: 'ownSummary' }),
     h('p', { class: 'sub' }, 'Naivka сама поставит протоколы и панель управления на ваш VPS по SSH (Debian или Ubuntu) и добавит готовые серверы в список.'),
     h('div', { class: 'card own-hero' },
       h('div', { class: 'own-protos', role: 'list' },
@@ -3250,7 +3251,7 @@ function hostCard(o) {
           friendsCall(o, { action: 'remove', fid: f.id }, `${f.name}: вход удалён`);
         } }, 'Удалить'))));
   }))));
-  return h('div', { class: 'card friends-card' }, head, body);
+  return h('div', { class: 'card friends-card' }, head, h('div', { class: 'own-status', 'data-host': o.id }), body);
 }
 
 // friendsCall — команда серверу; без открытого соединения сначала спросит пароль или ключ SSH.

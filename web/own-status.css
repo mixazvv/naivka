@@ -1,0 +1,94 @@
+/* Naivka 2.41 — состояние своего сервера (см. own-status.js). Без свечения: плоские цвета и тонкие линии. */
+:root { --os-good: var(--ok, #4fbf7a); --os-mid: var(--warn, #d9a441); --os-bad: var(--danger, #e5534b); }
+
+/* Сводка над разделом: четыре цифры. */
+#ownSummary:empty { display: none; }
+.os-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 18px; }
+.os-tile { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--ink) 3%, transparent);
+  animation: rise .5s var(--ease-out, ease) both; }
+.os-tile:nth-child(2) { animation-delay: 60ms; } .os-tile:nth-child(3) { animation-delay: 120ms; } .os-tile:nth-child(4) { animation-delay: 180ms; }
+.os-tile b { font: 600 22px/1.1 var(--mono); letter-spacing: -.02em; }
+.os-tile span { color: var(--muted); font-size: 12px; }
+.os-tile[data-q="good"] b { color: var(--os-good); }
+.os-tile[data-q="bad"] b { color: var(--os-bad); }
+@media (max-width: 700px) { .os-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Если серверы уже есть, список протоколов в шапке сжимается до названий. */
+.view .own-hero.has-hosts .own-protos { display: flex; flex-wrap: wrap; gap: 6px; }
+.view .own-hero.has-hosts .own-proto { display: block; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; white-space: nowrap; overflow-wrap: normal; }
+.view .own-hero.has-hosts .own-proto span { display: none; }
+.view .own-hero.has-hosts .own-proto b { font-size: 13px; font-weight: 500; }
+
+/* Карточка сервера. */
+.own-status { margin: 12px 0 4px; }
+.own-status:empty { display: none; }
+.os-body { display: grid; gap: 12px; animation: rise .45s var(--ease-out, ease) both; }
+.os-head { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.os-led { position: relative; width: 14px; height: 14px; flex: none; border-radius: 50%; background: var(--faint); }
+.os-led::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0; color: var(--faint); }
+.os-led[data-state="ok"] { background: var(--os-good); }
+.os-led[data-state="part"], .os-led[data-state="ssh"] { background: var(--os-mid); }
+.os-led[data-state="down"] { background: var(--os-bad); }
+.os-led[data-state="pending"] { background: transparent; border: 2px solid var(--tunnel, var(--accent)); border-right-color: transparent; animation: os-spin .8s linear infinite; }
+.os-led[data-state="ok"]::after { color: var(--os-good); animation: os-beat 2.4s ease-out infinite; }
+.os-led[data-state="down"]::after { color: var(--os-bad); animation: os-beat 1.2s ease-out infinite; }
+@keyframes os-beat { 0% { transform: scale(.6); opacity: .7; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes os-spin { to { transform: rotate(360deg); } }
+.os-word { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.os-word b { font-size: 15px; }
+.os-word small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.os-spark { width: 120px; height: 28px; flex: none; }
+.os-spark .spark { width: 100%; height: 100%; }
+.os-spark { animation: os-wipe .9s var(--ease-out, ease) both; }
+@keyframes os-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* Что стоит на сервере: протоколы, панели, служба, плюс «добавить». */
+.os-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.os-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: none; color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; transition: border-color .15s, transform .15s; animation: pop .4s var(--ease-out, ease) both; }
+.os-chip:nth-child(2) { animation-delay: 40ms; } .os-chip:nth-child(3) { animation-delay: 80ms; } .os-chip:nth-child(4) { animation-delay: 120ms; } .os-chip:nth-child(n+5) { animation-delay: 160ms; }
+.os-chip:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); transform: translateY(-1px); }
+.os-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.os-chip[data-q="good"] i { background: var(--os-good); }
+.os-chip[data-q="mid"] i { background: var(--os-mid); }
+.os-chip[data-q="bad"] i { background: var(--os-bad); }
+.os-chip small { font: 500 11px var(--mono); color: var(--muted); }
+.os-chip.panel i { border-radius: 2px; background: var(--tunnel, var(--ink)); }
+.os-chip.svc { cursor: default; }
+.os-chip.add { border-style: dashed; color: var(--muted); }
+.os-chip.add:hover:not(:disabled) { color: var(--ink); border-style: solid; }
+
+/* Нагрузка и люди. */
+.os-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 12px; }
+@media (max-width: 820px) { .os-grid { grid-template-columns: 1fr; } }
+.os-load, .os-people { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.os-load { display: grid; gap: 8px; }
+.os-gauge { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 10px; font-size: 12px; }
+.os-gauge-k { color: var(--muted); }
+.os-gauge b { font: 600 12px var(--mono); text-align: right; }
+.os-gauge-bar { position: relative; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; }
+.os-gauge-bar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(var(--v, 0)); background: var(--os-good); border-radius: inherit;
+  transition: transform .9s var(--ease-out, ease); animation: os-fill .9s var(--ease-out, ease) both; }
+@keyframes os-fill { from { transform: scaleX(0); } }
+.os-gauge[data-level="mid"] i { background: var(--os-mid); }
+.os-gauge[data-level="bad"] i { background: var(--os-bad); }
+.os-gauge[data-level="none"] b { color: var(--faint); }
+.os-empty { color: var(--muted); font-size: 13px; }
+.os-facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.os-facts [data-q="bad"] { color: var(--os-bad); }
+.os-facts [data-q="good"] { color: var(--os-good); }
+.os-act { display: flex; gap: 6px; }
+.os-people { display: grid; grid-template-columns: auto 1fr; align-content: center; align-items: center; gap: 4px 12px; }
+.os-people-n { grid-row: span 2; font: 600 30px/1 var(--mono); letter-spacing: -.03em; }
+.os-people > span:nth-child(2) { color: var(--muted); font-size: 12.5px; }
+.os-people .btn { justify-self: start; }
+
+/* Темы. */
+:root:is([data-skin="gold"], [data-skin="blocks"]) .view .own-hero.has-hosts .own-proto { border-radius: 0; }
+:root[data-skin="gold"] :is(.os-tile, .os-head, .os-load, .os-people) { border-radius: 0; }
+:root[data-skin="gold"] .os-led { border-radius: 0; transform: rotate(45deg) scale(.8); }
+:root[data-skin="blocks"] :is(.os-tile, .os-head, .os-load, .os-people, .os-chip, .os-gauge-bar) { border-radius: 0; }
+:root[data-skin="blocks"] .os-led, :root[data-skin="blocks"] .os-chip i { border-radius: 0; }
+:root[data-skin="blocks"] .os-led::after { display: none; }
+:root[data-skin="blocks"] .os-gauge-bar i { transition-timing-function: steps(8, end); }
+:root[data-effects="off"] .os-led::after { display: none; }
