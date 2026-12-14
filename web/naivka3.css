@@ -1,0 +1,311 @@
+/* Naivka 3 — общий язык оформления поверх всех тем.
+   Тема задаёт палитру (--bg, --surface, --raised, --ink, --muted, --line, --tunnel, --direct…) и характер
+   (шрифт заголовков, скругления, рамки). Этот слой выравнивает каркас: шапки разделов, карточки,
+   плашки, списки и отступы — одинаково для «Перевала», Flow, «Атласа», «Никогда не проси об этом»,
+   «Пикселей» и своей темы. Узнаваемое — логотип, меню-маршрут, схема ветвей, котёнок, пейзаж «Перевала»
+   на главной — остаётся как было. */
+
+:root {
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
+  --card-pad: 16px 18px;
+  --head-title: 22px;
+  /* Поверхность карточки чуть отделена от фона и тенью, и рамкой: в тёмных темах одной рамки мало. */
+  --elev-1: 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent) inset, 0 1px 2px rgba(0, 0, 0, .18);
+  --elev-2: 0 1px 0 color-mix(in srgb, var(--ink) 5%, transparent) inset, 0 10px 28px -14px rgba(0, 0, 0, .55);
+  --hairline: color-mix(in srgb, var(--line) 80%, transparent);
+}
+:root[data-atlas] { --elev-1: 0 1px 2px rgba(40, 50, 40, .06); --elev-2: 0 8px 24px -14px rgba(40, 50, 40, .25); }
+:root[data-skin] { --elev-1: none; --elev-2: none; }
+
+/* ---------- шапка раздела ----------
+   Вместо баннера — строка: заголовок слева, действия справа, тонкая линия снизу. Подзаголовок под ней. */
+.drawer .view > .title-row:first-child,
+.drawer .view > h1:first-child {
+  min-height: 52px;
+  margin: 0 0 var(--sp-3);
+  padding: 0 52px var(--sp-3) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.drawer .view > .title-row:first-child { display: flex; align-items: center; column-gap: var(--sp-5); row-gap: var(--sp-2); }
+.drawer .view > h1:first-child { display: flex; align-items: center; }
+.drawer .view > .title-row:first-child > h1,
+.drawer .view > h1:first-child { font-size: var(--head-title); line-height: 1.2; }
+.drawer .view > :is(.title-row, h1):first-child + .sub { margin: 0 0 var(--sp-5); max-width: 72ch; }
+.drawer-close { top: 18px; }
+
+/* «Перевал»: горы — тонкой полосой справа в шапке раздела; канатная дорога с кабинкой остаётся на главной. */
+:root[data-pereval][data-solid] .drawer :is(.view > .title-row:first-child, .view > h1:first-child) {
+  position: relative;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  padding: 0 52px var(--sp-3) 0;
+  overflow: visible;
+}
+:root[data-pereval] .drawer :is(.view > .title-row:first-child, .view > h1:first-child)::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px 38%;
+  height: 46px;
+  z-index: -1;
+  background: url(pereval.svg) right bottom / auto 100% no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%);
+  mask-image: linear-gradient(90deg, transparent, #000 55%);
+  opacity: .55;
+  clip-path: none;
+  transform: none;
+  animation: none !important;
+  pointer-events: none;
+}
+:root[data-pereval] .drawer :is(.view > .title-row:first-child, .view > h1:first-child)::after { content: none; }
+:root[data-pereval] .drawer .view { isolation: isolate; }
+:root[data-pereval] .drawer :is(h1, .settings-topbar .hint) { text-shadow: none; }
+
+/* ---------- карточки ---------- */
+:root:not([data-skin]) :is(.card, .panel, .tile, .scard, .lanes-stage, .live-col) { box-shadow: var(--elev-1); }
+:root:not([data-skin]) .card { padding: var(--card-pad); }
+.card > h3:first-child, .card > .addon-head h3 { display: flex; align-items: baseline; gap: var(--sp-2); flex-wrap: wrap; }
+.card .ver, .card h3 .ver {
+  display: inline-flex; align-items: center; min-height: 20px; padding: 0 8px; border-radius: 999px;
+  font: 500 11.5px/1 var(--font); color: var(--muted); background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.card.addon + .card.addon { margin-top: var(--sp-3); }
+.card.addon .addon-head p { margin: 6px 0 0; color: var(--muted); }
+
+/* ---------- плашки ----------
+   Одна форма для всех: поверхность карточки, цветная полоса слева и точка-значок. Цвет — только смысл. */
+:root:not([data-skin]) .notice {
+  --tone: var(--tunnel);
+  position: relative;
+  background: color-mix(in srgb, var(--tone) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--line));
+  border-radius: var(--r-md);
+  padding: 12px 14px 12px 40px;
+  color: var(--ink);
+  box-shadow: none;
+}
+:root:not([data-skin]) .notice::before {
+  content: "";
+  position: absolute;
+  left: 15px; top: 50%;
+  width: 12px; height: 12px; margin-top: -6px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 18%, transparent);
+}
+:root:not([data-skin]) .notice:has(> .grow > :nth-child(2))::before,
+:root:not([data-skin]) .notice:has(pre)::before { top: 19px; margin-top: 0; }
+:root:not([data-skin]) .notice.error { --tone: var(--danger); }
+:root:not([data-skin]) .notice.warn { --tone: var(--warn); }
+:root:not([data-skin]) .notice.info { --tone: var(--tunnel); }
+:root:not([data-skin]) .notice.ok { --tone: var(--direct); }
+:root:not([data-skin]) .notice + .notice { margin-top: var(--sp-2); }
+
+/* ---------- кнопки ---------- */
+:root:not([data-skin]) .btn { transition: background-color .15s, border-color .15s, color .15s, transform .1s; }
+:root:not([data-skin]) .btn.primary { box-shadow: none; }
+:root:not([data-skin]) .btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
+
+/* ---------- текст ---------- */
+/* Настройки уложены страницами без прокрутки и держат свой ритм — их не трогаем. */
+.drawer .view:not(.settings-view) .hint { line-height: 1.45; }
+.drawer .view:not(.settings-view) h2 { font-size: 16px; margin: var(--sp-8) 0 var(--sp-3); }
+.drawer .view:not(.settings-view) h2:first-child { margin-top: 0; }
+
+/* ---------- серверы ----------
+   Строка списка: флаг, имя и протокол, справа задержка и избранное. Действия проявляются при наведении
+   и у выбранного сервера; «сейчас» — метка в строке, а не ярлык поверх рамки. */
+:root:not([data-skin]) .server-list.scards { gap: 6px; }
+:root:not([data-skin]) .server-list .scard {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 18px;
+  padding: 12px 16px 12px 18px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+:root:not([data-skin]) .server-list .scard:hover { background: color-mix(in srgb, var(--ink) 3%, var(--surface)); border-color: color-mix(in srgb, var(--ink) 16%, var(--line)); }
+:root:not([data-skin]) .server-list .scard.sel {
+  background: color-mix(in srgb, var(--tunnel) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--tunnel) 45%, var(--line));
+  box-shadow: inset 3px 0 0 var(--tunnel), var(--elev-1);
+}
+:root:not([data-skin]) .server-list .scard.wide { padding: 14px 18px; }
+:root:not([data-skin]) .server-list .scard .scard-tools { opacity: 0; width: auto; overflow: visible; }
+:root:not([data-skin]) .server-list .scard:is(:hover, :focus-within, .sel) .scard-tools { opacity: 1; }
+@media (hover: none) { :root:not([data-skin]) .server-list .scard .scard-tools { opacity: 1; } }
+:root:not([data-skin]) .server-list .scard-mid { gap: 12px; flex-wrap: nowrap; }
+:root:not([data-skin]) .server-list .scard.live::after { content: none; }
+:root:not([data-skin]) .server-list .live-tag {
+  display: inline-flex; align-items: center; order: -1; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; line-height: 16px; color: var(--tunnel); background: color-mix(in srgb, var(--tunnel) 14%, transparent);
+}
+:root:not([data-skin]) .server-list .scard-grip { left: 4px; top: 50%; transform: translateY(-50%); letter-spacing: -3px; }
+:root:not([data-skin]) .server-list .scard-title b { font-size: 14.5px; }
+.server-list .proto {
+  display: inline-flex; align-items: center; min-height: 18px; padding: 0 7px; border-radius: 999px;
+  font-size: 11.5px; color: var(--muted); background: color-mix(in srgb, var(--ink) 7%, transparent); border: 0;
+}
+:root:not([data-skin]) .server-list .scard-delay { min-width: 84px; justify-content: flex-end; }
+:root:not([data-skin]) .server-list .delay { font-variant-numeric: tabular-nums; }
+
+/* Поиск и фильтры — одна панель инструментов над списком. */
+.server-search-field { margin-bottom: var(--sp-3); }
+.server-tools { align-items: end; gap: var(--sp-2) var(--sp-3); }
+.server-list-status { margin-top: var(--sp-2); }
+#serverOrderHint { margin: 2px 0 var(--sp-4); font-size: 12.5px; }
+
+/* «Пиксели», компактная главная: рисунок схемы по центру свободной высоты, а не прижат к верху. */
+@media (min-width: 1001px) {
+  :root[data-skin="blocks"] .home-compact #lanesBox:not(.branches):not(.routes-alt) { display: flex; flex-direction: column; justify-content: center; }
+  :root[data-skin="blocks"] .home-compact #lanesBox:not(.branches):not(.routes-alt) > #lanesSvg { flex: 1 1 auto; min-height: 0; display: flex; }
+  :root[data-skin="blocks"] .home-compact #lanesBox:not(.branches):not(.routes-alt) svg.lanes { width: 100%; height: 100%; max-height: 100%; }
+}
+
+/* ---------- главная ---------- */
+/* «Сейчас» занимает всю высоту рядом со схемой: колонка не обрывается посередине. */
+@media (min-width: 1001px) {
+  .home-compact > .live-col { align-self: stretch; }
+  .home-compact > .live-col.live-idle .live-empty { flex: 1 1 auto; display: grid; place-items: center; text-align: center; padding: var(--sp-4) var(--sp-2); }
+}
+.home-compact > .live-col .live-head b { font: 600 15px/1.3 var(--display); }
+/* Строка параметров и полоса скорости: одна высота и один ритм. */
+.home-compact .home-parameters > summary { font-size: 13px; }
+:root:not([data-skin]) .home-compact .home-pulse { border-radius: var(--r-md); }
+
+/* Узкое окно: строка сервера остаётся строкой — задержка справа, действия только у выбранного и под мышью. */
+@media (max-width: 900px) {
+  :root:not([data-skin]) .server-list .scard { grid-template-columns: minmax(0, 1fr) auto; }
+  :root:not([data-skin]) .server-list .scard-mid { justify-content: flex-end; }
+  :root:not([data-skin]) .server-list .scard-top { flex-wrap: nowrap; }
+  :root:not([data-skin]) .server-list .scard-title { flex: 1 1 auto; }
+  :root:not([data-skin]) .server-list .scard:not(.sel):not(:hover):not(:focus-within) .scard-tools { display: none; }
+  :root:not([data-skin]) .server-list .scard.sel .scard-top { flex-wrap: wrap; }
+}
+@media (max-width: 420px) {
+  :root:not([data-skin]) .server-list .scard { grid-template-columns: minmax(0, 1fr); }
+  :root:not([data-skin]) .server-list .scard-mid { justify-content: flex-start; }
+}
+@media (max-width: 900px) {
+  :root[data-pereval] .drawer :is(.view > .title-row:first-child, .view > h1:first-child)::before { display: none; }
+}
+
+/* Шапка настроек: та же строка, но только в окне, где хватает высоты; в маленьком остаётся прежняя
+   сжатая раскладка, чтобы страницы настроек помещались без прокрутки. */
+@media (min-width: 901px) and (min-height: 681px) {
+  .drawer .view > .settings-topbar:first-child { min-height: 52px; margin: 0 0 var(--sp-3); padding: 0 52px var(--sp-3) 0; border-bottom: 1px solid var(--hairline); }
+  .drawer .view > .settings-topbar:first-child h1 { font-size: var(--head-title); line-height: 1.2; margin: 0 0 2px; }
+  .drawer .view > .settings-topbar:first-child p { font-size: 12.5px; }
+  :root[data-pereval][data-solid] .drawer .view > .settings-topbar:first-child {
+    position: relative; background: none; border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; padding: 0 52px var(--sp-3) 0; overflow: visible;
+  }
+  :root[data-pereval] .drawer .view > .settings-topbar:first-child::before {
+    content: ""; position: absolute; inset: auto 0 -1px 38%; height: 46px; z-index: -1;
+    background: url(pereval.svg) right bottom / auto 100% no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 55%); mask-image: linear-gradient(90deg, transparent, #000 55%);
+    opacity: .55; clip-path: none; transform: none; animation: none !important; pointer-events: none;
+  }
+  :root[data-pereval] .drawer .view > .settings-topbar:first-child::after { content: none; }
+}
+
+/* ================= второй этап ================= */
+
+/* ---------- заголовки карточек ---------- */
+.card-head { align-items: center; margin-bottom: var(--sp-3); min-height: 28px; }
+.card-head h3 { font: 600 15px/1.3 var(--display); }
+:root[data-skin="gold"] .card-head h3 { font-family: var(--font); }
+.card-head small { font-size: 12px; }
+
+/* ---------- «Сводка» ---------- */
+.view.diagnostics .diag-nav { margin-bottom: var(--sp-4); }
+.view.diagnostics .grid-main { gap: var(--sp-3); }
+.view.diagnostics .grid-main + .grid-main { margin-top: var(--sp-3); }
+.view.diagnostics .facts { gap: var(--sp-4) var(--sp-5); }
+.view.diagnostics .fact {
+  padding: 10px 12px; border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+.view.diagnostics .fact b { font-size: 21px; }
+.view.diagnostics .fact > span { display: block; margin-top: 2px; }
+.view.diagnostics .empty { padding: 30px 10px; }
+
+/* ---------- правила ---------- */
+.view .sec-head { margin: var(--sp-8) 0 var(--sp-3); gap: var(--sp-2); }
+#ruleSearch { margin: var(--sp-3) 0 var(--sp-2); }
+#ruleSearch input { width: min(100%, 420px); }
+:root:not([data-skin]) .view .panel:has(> .table.rules) { padding: 4px; }
+.table.rules td { padding: 9px 12px; }
+.table.rules tr { transition: background-color .12s; }
+.table.rules tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.table.rules .cell-main { font-weight: 600; }
+.table.rules .cell-sub {
+  width: 1%; white-space: nowrap; color: var(--muted); font-size: 12px;
+}
+.table.rules .hits { color: var(--faint); font-variant-numeric: tabular-nums; }
+/* Куда идёт правило — цветная метка-переключатель в тон маршрута на схеме. */
+.tag-select {
+  --tone: var(--muted);
+  min-height: 26px; padding: 2px 26px 2px 10px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  font-weight: 600; font-size: 12.5px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%;
+  background-size: 4px 4px; background-repeat: no-repeat;
+  appearance: none; -webkit-appearance: none;
+}
+:root select.tag-select.proxy { --tone: var(--tunnel); background-color: var(--tunnel-soft); color: var(--tunnel); }
+:root select.tag-select.direct { --tone: var(--direct); background-color: var(--direct-soft); color: var(--direct); }
+:root select.tag-select.block { --tone: var(--danger); background-color: var(--danger-soft); color: var(--danger); }
+:root select.tag-select.zapret { --tone: var(--warn); background-color: var(--warn-soft); color: var(--warn); }
+:root select.tag-select option { color: var(--ink); background: var(--surface); }
+:root[data-skin] .tag-select { border-radius: 0; }
+
+/* Сворачиваемые группы параметров: стрелка вместо треугольника, заголовок крупнее. */
+.drawer .view:not(.settings-view) details.card > summary {
+  list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer;
+  font-weight: 600; min-height: 24px;
+}
+.drawer .view:not(.settings-view) details.card > summary::-webkit-details-marker { display: none; }
+.drawer .view:not(.settings-view) details.card > summary::before {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 2px;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s;
+}
+.drawer .view:not(.settings-view) details.card[open] > summary::before { transform: rotate(45deg); }
+.drawer .view:not(.settings-view) details.card > summary small { color: var(--muted); font-weight: 400; }
+.drawer .view:not(.settings-view) details.card[open] > summary { margin-bottom: var(--sp-3); }
+.drawer .view:not(.settings-view) details.card + details.card { margin-top: var(--sp-2); }
+
+/* Переключатели-плитки: выбранная плитка подсвечена, а не только галочка. */
+.drawer .view:not(.settings-view) .toggle-grid > .check { transition: border-color .15s, background-color .15s; }
+.drawer .view:not(.settings-view) .toggle-grid > .check:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
+:root:not([data-skin]) .drawer .view:not(.settings-view) .toggle-grid > .check:has(> input:checked) {
+  border-color: color-mix(in srgb, var(--tunnel) 45%, var(--line));
+  background: color-mix(in srgb, var(--tunnel) 6%, var(--raised));
+}
+
+/* ---------- «Свой сервер» ---------- */
+.own-proto { transition: border-color .15s; }
+.own-proto:hover { border-color: color-mix(in srgb, var(--ink) 20%, var(--line)); }
+
+/* ---------- сегменты ---------- */
+:root:not([data-skin]) .seg { border-radius: calc(var(--control-radius) + 2px); }
+:root:not([data-skin]) .seg button { border-radius: calc(var(--control-radius) - 1px); }
+
+/* ---------- боковое меню ----------
+   Нижние ссылки — тише и легче: без рамок, отделены от меню линией. */
+:root:not([data-skin]) .side-foot { gap: 2px; padding-top: var(--sp-3); border-top: 1px solid var(--hairline); }
+:root:not([data-skin]) .side-foot .feedback {
+  justify-content: flex-start; height: 32px; padding: 0 10px; border-color: transparent; font-size: 13px;
+}
+:root:not([data-skin]) .side-foot .feedback:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); border-color: transparent; }
+:root:not([data-skin]) .brand { margin-bottom: 2px; }
+
+/* ---------- главная, полный вид ----------
+   Панель режима — одна «док-строка» вместо полосы между двумя линиями; плитки — одной высоты. */
+:root:not([data-skin]) .home-calm:not(.home-compact):not(.home-custom) .stage-controls {
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--surface) 80%, transparent); justify-content: space-between;
+}
+.home-calm:not(.home-compact):not(.home-custom) .stage-tiles { margin-top: var(--sp-3); }
+.tile { min-height: 84px; }
+:root:not([data-skin]) .tile .tile-label, :root:not([data-skin]) .tile > small:first-child { letter-spacing: .06em; }
