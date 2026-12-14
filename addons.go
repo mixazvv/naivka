@@ -15,12 +15,23 @@ import (
 
 // Дополнения (zapret и tg-ws-proxy) и ядро обновляются из официальных релизов на GitHub.
 
+// githubWeb — сайт GitHub; в тестах подменяется на локальный сервер.
+var githubWeb = "https://github.com/"
+
 func latestTag(repo string) (string, error) {
 	hc := &http.Client{
-		Timeout:       20 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		Timeout: 20 * time.Second,
+		// Тег берётся из адреса, на который GitHub отправляет с …/releases/latest, поэтому на нём
+		// останавливаемся. Но переименованный или перенесённый репозиторий сначала перенаправляет
+		// на свой новый адрес (без /tag/) — по таким шагам внутри github.com идём дальше.
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if strings.Contains(req.URL.Path, "/releases/tag/") || req.URL.Host != via[0].URL.Host || len(via) >= 5 {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
 	}
-	resp, err := hc.Head("https://github.com/" + repo + "/releases/latest")
+	resp, err := hc.Head(githubWeb + repo + "/releases/latest")
 	if err != nil {
 		return "", err
 	}
