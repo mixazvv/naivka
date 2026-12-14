@@ -8,7 +8,7 @@ import (
 func TestExperienceDoesNotRestartCore(t *testing.T) {
 	s := DefaultSettings()
 	original := s.fingerprint()
-	s.Experience = ExperienceSettings{Landscape: "lake", Weather: "snow", Economy: true, Home: "compact", Activity: "services", Expanded: true, Diagram: "tree", Effects: "off", Sound: "retro", Volume: 87, Atmosphere: "night", Density: "compact", PinnedPrograms: []string{"firefox.exe"}}
+	s.Experience = ExperienceSettings{Landscape: "lake", Weather: "snow", Economy: true, Home: "compact", Activity: "services", Expanded: true, Diagram: "tree", Effects: "off", Sound: "retro", Volume: 87, Atmosphere: "night", Density: "compact", PinnedPrograms: []string{"firefox.exe"}, Labels: "full"}
 	if s.fingerprint() != original {
 		t.Fatal("presentation settings restart core")
 	}
@@ -26,9 +26,9 @@ func TestExperienceDoesNotRestartCore(t *testing.T) {
 }
 func TestExperienceNormalization(t *testing.T) {
 	s := DefaultSettings()
-	s.Experience = ExperienceSettings{Effects: "bad", Sound: "bad", Atmosphere: "bad", Volume: 200}
+	s.Experience = ExperienceSettings{Effects: "bad", Sound: "bad", Atmosphere: "bad", Volume: 200, Labels: "bad"}
 	s.normalize()
-	if s.Experience.Effects != "balanced" || s.Experience.Sound != "off" || s.Experience.Atmosphere != "off" || s.Experience.Volume != 100 {
+	if s.Experience.Effects != "balanced" || s.Experience.Sound != "off" || s.Experience.Atmosphere != "off" || s.Experience.Volume != 100 || s.Experience.Labels != "minimal" {
 		t.Fatal(s.Experience)
 	}
 	if DefaultSettings().Experience.Sound != "off" {

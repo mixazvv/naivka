@@ -66,7 +66,7 @@
   function ripple(e) {
     if (calm() || e.button !== 0) return;
     const b = e.target.closest('.btn, .nav-item, .feedback');
-    if (!b || b.disabled) return;
+    if (!b || b.disabled || b.closest('.home-launch')) return;
     const r = b.getBoundingClientRect(), s = Math.hypot(r.width, r.height) * 2;
     const cs = getComputedStyle(b);
     if (cs.position === 'static') b.classList.add('fx-host');
