@@ -132,7 +132,7 @@
 
   function start() {
     syncLabels();
-    new MutationObserver(() => { hideTip(); soon(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
+    new MutationObserver(() => { hideTip(); launch(); soon(); }).observe(document.body, { attributes: true, attributeFilter: ['data-state'] });
     const main = document.getElementById('main'), drawer = document.getElementById('drawerBody');
     if (main) new MutationObserver(soon).observe(main, { childList: true, subtree: true, characterData: true });
     if (drawer) new MutationObserver(soon).observe(drawer, { childList: true, subtree: true });

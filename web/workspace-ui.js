@@ -9,6 +9,7 @@ const WorkspaceUI=(()=>{
     const params=root.querySelector('.home-parameters');if(params){if(!small)params.open=true;else if(!was)params.open=false;}
     const power=root.querySelector('#connectBtn');if(power){power.tabIndex=0;power.removeAttribute('aria-hidden');}
     const expand=root.querySelector('#diagramExpand');if(expand){expand.textContent=prefs().expanded?'Свернуть схему':'Развернуть схему';expand.setAttribute('aria-expanded',String(!!prefs().expanded));}
+    window.NaivkaLean?.launch?.();
   }
   function home(root){
     const head=root.querySelector('.stage-head'),controls=root.querySelector('.stage-controls');
