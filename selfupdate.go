@@ -27,7 +27,8 @@ import (
 // и данные не трогаются) и Naivka перезапускается. На диск до проверки ничего не пишется,
 // так что подменить проверенный файл до установки нельзя.
 
-const appRepo = "mixazvv/naivka"
+// Репозиторий переименован из mixazvv/naivka; старый адрес GitHub перенаправляет сюда.
+const appRepo = "mixazin02-svg/naivka"
 
 // Startup cleanup and a new installation share the same .old path. Serialize
 // their file operations so a delayed cleanup cannot delete the new rollback EXE.

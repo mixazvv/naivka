@@ -172,7 +172,7 @@ Naivka предложит скачать новую версию вручную.
 
 ## Установка
 
-1. Скачайте со страницы [Releases](https://github.com/mixazvv/naivka/releases/latest)
+1. Скачайте со страницы [Releases](https://github.com/mixazin02-svg/naivka/releases/latest)
    `Naivka-vX.Y.Z-windows.zip` (Windows 10/11) или `…-windows7.zip` (Windows 7/8).
 2. Распакуйте архив целиком в удобную папку, например на рабочий стол (правой кнопкой →
    «Извлечь всё»). Запускать прямо из архива нельзя: настройки не сохранятся.
