@@ -553,6 +553,16 @@ func (z *Zapret) startStrategy(s *Settings, strategy string) error {
 	return z.startLocked(s, strategy)
 }
 
+// zapretStartRetries — паузы перед повторным запуском winws, если Windows не смогла его загрузить.
+var zapretStartRetries = []time.Duration{500 * time.Millisecond, 1500 * time.Millisecond}
+
+// dllInitFailed: процесс завершился с STATUS_DLL_INIT_FAILED (0xC0000142) — Windows не смогла
+// инициализировать его библиотеки. Бывает при нехватке ресурсов рабочего стола; повтор обычно помогает.
+func dllInitFailed(err error) bool {
+	var ee *exec.ExitError
+	return errors.As(err, &ee) && uint32(ee.ExitCode()) == 0xC0000142
+}
+
 func (z *Zapret) startLocked(s *Settings, strategy string) error {
 	if runtime.GOOS != "windows" {
 		return errors.New("zapret работает только в Windows")
@@ -589,61 +599,73 @@ func (z *Zapret) startLocked(s *Settings, strategy string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(filepath.Join(bin, engine), args...)
-	cmd.Dir = bin
-	hideWindow(cmd)
-	pr, pw := io.Pipe()
-	cmd.Stdout, cmd.Stderr = pw, pw
-	if err := cmd.Start(); err != nil {
-		pw.Close()
-		return fmt.Errorf("не удалось запустить %s: %v", engine, err)
-	}
-	attachToJob(cmd.Process)
-	// В журнал — только сбои; полный вывод держим рядом, чтобы показать, если winws не запустился.
-	out := &tailBuf{max: 40}
-	go func() {
-		sc := bufio.NewScanner(pr)
-		for sc.Scan() {
-			line := sc.Text()
-			out.add(line)
-			if !routineZapretLine(line) {
-				z.a.core.logs.Add("[zapret] " + line)
-			}
+	for attempt := 0; ; attempt++ {
+		cmd := exec.Command(filepath.Join(bin, engine), args...)
+		cmd.Dir = bin
+		hideWindow(cmd)
+		pr, pw := io.Pipe()
+		cmd.Stdout, cmd.Stderr = pw, pw
+		if err := cmd.Start(); err != nil {
+			pw.Close()
+			return fmt.Errorf("не удалось запустить %s: %v", engine, err)
 		}
-	}()
-	done := make(chan struct{})
-	z.pmu.Lock()
-	z.fails, z.oks = 0, 0
-	z.cmd, z.done, z.running, z.stopping, z.strategy, z.startedAt, z.lastErr = cmd, done, true, false, strategy, time.Now(), ""
-	z.pmu.Unlock()
-	go func() {
-		werr := cmd.Wait()
-		pw.Close()
+		attachToJob(cmd.Process)
+		// В журнал — только сбои; полный вывод держим рядом, чтобы показать, если winws не запустился.
+		out := &tailBuf{max: 40}
+		go func() {
+			sc := bufio.NewScanner(pr)
+			for sc.Scan() {
+				line := sc.Text()
+				out.add(line)
+				if !routineZapretLine(line) {
+					z.a.core.logs.Add("[zapret] " + line)
+				}
+			}
+		}()
+		done := make(chan struct{})
+		var exitErr error // заполняется до close(done)
 		z.pmu.Lock()
-		crashed := z.cmd == cmd && !z.stopping
-		if z.cmd == cmd {
-			z.running, z.cmd = false, nil
-		}
-		if crashed {
-			z.lastErr = engine + " завершился"
-			if werr != nil {
-				z.lastErr += ": " + werr.Error()
-			}
-		}
-		msg := z.lastErr
-		ranFor := time.Since(z.startedAt)
+		z.fails, z.oks = 0, 0
+		z.cmd, z.done, z.running, z.stopping, z.strategy, z.startedAt, z.lastErr = cmd, done, true, false, strategy, time.Now(), ""
 		z.pmu.Unlock()
-		close(done)
-		// Упал при запуске — об этом скажет сам Start; упал на ходу — поднимаем снова.
-		if crashed && ranFor > 3*time.Second {
-			go z.revive(msg)
+		go func() {
+			werr := cmd.Wait()
+			pw.Close()
+			z.pmu.Lock()
+			crashed := z.cmd == cmd && !z.stopping
+			if z.cmd == cmd {
+				z.running, z.cmd = false, nil
+			}
+			if crashed {
+				z.lastErr = engine + " завершился"
+				if werr != nil {
+					z.lastErr += ": " + werr.Error()
+				}
+			}
+			msg := z.lastErr
+			ranFor := time.Since(z.startedAt)
+			z.pmu.Unlock()
+			exitErr = werr
+			close(done)
+			// Упал при запуске — об этом скажет сам Start; упал на ходу — поднимаем снова.
+			if crashed && ranFor > 3*time.Second {
+				go z.revive(msg)
+			}
+		}()
+		select {
+		case <-done:
+			time.Sleep(100 * time.Millisecond) // дочитать последние строки
+			// Windows не смогла подгрузить библиотеки процесса (0xC0000142) — сбой самого запуска,
+			// а не стратегии: обычно проходит со второй-третьей попытки.
+			if dllInitFailed(exitErr) && attempt < len(zapretStartRetries) {
+				z.a.core.logs.Add(fmt.Sprintf("[zapret] %s не запустился (0xC0000142), повтор через %v", engine, zapretStartRetries[attempt]))
+				time.Sleep(zapretStartRetries[attempt])
+				continue
+			}
+			return fmt.Errorf("%s сразу завершился («%s»):\n%s", engine, strategy, out.String())
+		case <-time.After(1500 * time.Millisecond):
 		}
-	}()
-	select {
-	case <-done:
-		time.Sleep(100 * time.Millisecond) // дочитать последние строки
-		return fmt.Errorf("%s сразу завершился («%s»):\n%s", engine, strategy, out.String())
-	case <-time.After(1500 * time.Millisecond):
+		break
 	}
 	z.pmu.Lock()
 	picking := z.pick.Active

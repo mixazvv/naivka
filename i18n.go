@@ -115,9 +115,32 @@ func (t *translator) core(s string) string {
 				}
 				return ""
 			})
-			return lead + out + trail
+			viaPattern := lead + out + trail
+			if !hasCyrillic(viaPattern) {
+				return viaPattern
+			}
+			// Общий образец мог оставить русские слова: берём вариант, где русского меньше.
+			if viaFrags := t.pieces(s); cyrCount(viaFrags) < cyrCount(viaPattern) {
+				return viaFrags
+			}
+			return viaPattern
 		}
 	}
+	return t.pieces(s)
+}
+
+func cyrCount(s string) int {
+	n := 0
+	for _, r := range s {
+		if unicode.Is(unicode.Cyrillic, r) {
+			n++
+		}
+	}
+	return n
+}
+
+// pieces: склеенные строки — заменяем известные куски, длинные первыми, только целыми словами.
+func (t *translator) pieces(s string) string {
 	out := s
 	for _, f := range t.frags {
 		if !hasCyrillic(out) {
