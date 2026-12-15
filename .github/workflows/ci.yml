@@ -115,6 +115,7 @@ jobs:
           node tests/pet-behavior.browser.cjs || ui_exit_status=1
           node tests/experience.browser.cjs || ui_exit_status=1
           node tests/repair.browser.cjs || ui_exit_status=1
+          node tests/i18n-coverage.browser.cjs || ui_exit_status=1
           exit "$ui_exit_status"
 
       - name: Checkbox card previews

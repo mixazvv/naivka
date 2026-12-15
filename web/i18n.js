@@ -22,11 +22,22 @@ const tr = (() => {
     const lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0];
     const t = s.trim();
     if (exact.has(t)) return lead + exact.get(t) + trail;
+    let viaPattern = null;
     for (const [re, en] of patterns) {
       const m = t.match(re);
-      if (m) return lead + en.replace(/\{(\d+)\}/g, (_, i) => translate(m[+i] || '')) + trail;
+      if (m) { viaPattern = lead + en.replace(/\{(\d+)\}/g, (_, i) => translate(m[+i] || '')) + trail; break; }
     }
-    // Склеенные строки: заменяем известные куски, длинные первыми, только целыми словами.
+    if (viaPattern !== null && !CYR.test(viaPattern)) return viaPattern;
+    // Общий образец («Добавить …», «… на …») мог оставить русские слова: тогда сравниваем
+    // с переводом по известным кускам и берём вариант, где русского меньше.
+    const viaFrags = pieces(s);
+    if (viaPattern === null) return viaFrags;
+    return cyrCount(viaFrags) < cyrCount(viaPattern) ? viaFrags : viaPattern;
+  }
+  const cyrCount = s => (s.match(/[А-Яа-яЁё]/g) || []).length;
+
+  // Склеенные строки: заменяем известные куски, длинные первыми, только целыми словами.
+  function pieces(s) {
     let out = s;
     for (const [ru, en] of frags) {
       if (!CYR.test(out)) break;
@@ -58,7 +69,7 @@ const tr = (() => {
 (() => {
   if (LANG !== 'en') return;
   document.documentElement.lang = 'en';
-  const ATTRS = ['title', 'aria-label', 'placeholder'];
+  const ATTRS = ['title', 'aria-label', 'placeholder', 'data-tip'];
   const fixText = n => { const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; };
   const fixAttrs = el => {
     for (const a of ATTRS) {
