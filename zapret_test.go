@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -120,15 +121,34 @@ func TestZapretReleaseStrategies(t *testing.T) {
 			t.Fatal(f, err)
 		}
 		if runtime.GOOS == "windows" {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			cmd := exec.CommandContext(ctx, filepath.Join(bin, "winws2.exe"), append([]string{"--dry-run"}, args...)...)
-			cmd.Dir = bin
-			out, err := cmd.CombinedOutput()
-			cancel()
+			var out []byte
+			var err error
+			// 0xC0000142 — Windows не загрузила библиотеки процесса; Naivka в этом случае
+			// повторяет запуск (zapretStartRetries), тест делает то же самое.
+			for attempt := 0; attempt <= len(zapretStartRetries); attempt++ {
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				cmd := exec.CommandContext(ctx, filepath.Join(bin, "winws2.exe"), append([]string{"--dry-run"}, args...)...)
+				cmd.Dir = bin
+				out, err = cmd.CombinedOutput()
+				cancel()
+				if !dllInitFailed(err) {
+					break
+				}
+				t.Logf("%s: 0xC0000142, повтор", f)
+				if attempt < len(zapretStartRetries) {
+					time.Sleep(zapretStartRetries[attempt])
+				}
+			}
 			if err != nil {
 				t.Fatalf("%s: %v: %s", f, err, out)
 			}
 		}
 	}
 	t.Log("validated strategies:", len(files))
+}
+
+func TestDLLInitFailed(t *testing.T) {
+	if dllInitFailed(nil) || dllInitFailed(errors.New("x")) {
+		t.Fatal("не ошибка завершения процесса")
+	}
 }
